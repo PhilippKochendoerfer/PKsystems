@@ -114,3 +114,13 @@ It contains one Lua table, readable with OpenOS's `serialization` library.
 configuration (call budget, bitblt cost, video memory). Servers may raise
 the limits, but we never depend on that.
 Why: then it runs everywhere, including Ocelot. Costs: `docs/opencomputers-costs.md`.
+
+## D21 ui apps are plain OpenOS programs
+2026-12-26. The ui library runs its own event loop and draws to the screen
+like any OpenOS program; it has only one mode. Under a surface, the native
+adapter redirects its input and drawing exactly as for any other native
+program (way B, #18). For extras such as a window title, the ui may detect
+a running surface and tell it directly.
+Why: native programs in windows are a core feature (D9), so the adapter
+must be reliable anyway. One path is simpler, and ui apps start from the
+shell like any program.
