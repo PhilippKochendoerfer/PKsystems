@@ -108,3 +108,9 @@ It contains one Lua table, readable with OpenOS's `serialization` library.
 - OpenOS's own `/lib` and `/bin` are never touched.
 - In the repository all packages sit side by side; whether a file is a
   library or a program follows from its install path in `files`.
+
+## D20 Smooth with default settings
+2026-12-26. PKsystems must run smoothly with OpenComputers' default
+configuration (call budget, bitblt cost, video memory). Servers may raise
+the limits, but we never depend on that.
+Why: then it runs everywhere, including Ocelot. Costs: `docs/opencomputers-costs.md`.
