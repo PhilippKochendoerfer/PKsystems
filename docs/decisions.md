@@ -70,3 +70,41 @@ without code of their own; they only list dependencies.
 - Only what changed is redrawn.
 - UI flows one way: data → layout → image. To change the image, change
   the data and redraw.
+
+## D15 Package description fields
+2026-12-26. A package description has five fields:
+- `name`: unique, lowercase, no spaces
+- `version`: see D16
+- `description`: one line
+- `depends`: package name → minimum version, e.g. `{ ui = "1.3.0" }`
+- `files`: path in the repository → path on the computer
+A bundle has no `files`. Further fields are added only when needed.
+File name and format: D18. Install locations: D19.
+
+## D16 Semantic versioning
+2026-12-26. Versions are `MAJOR.MINOR.PATCH`. A bug fix raises PATCH,
+a new feature raises MINOR, removing or changing existing behaviour
+raises MAJOR. While MAJOR is 0, MINOR takes the role of MAJOR.
+A dependency `ui = "1.3.0"` therefore means at least 1.3.0 and below
+2.0.0; `ui = "0.3.0"` means at least 0.3.0 and below 0.4.0.
+
+## D17 One installed version per package
+2026-12-26. A computer has at most one version of each package installed.
+Why: Lua loads a module once per name, memory is scarce, and the window
+manager and apps talk through the same ui library.
+If a package changes so much that old apps should keep the old one,
+the new one becomes a new package with its own name (e.g. `ui2`).
+
+## D18 Package description file
+2026-12-26. Every package folder has a file `package.cfg` at its top.
+It contains one Lua table, readable with OpenOS's `serialization` library.
+
+## D19 Install locations and namespace
+2026-12-26.
+- Libraries are installed under `/usr/lib/pk/` and loaded with
+  `require("pk.<name>")`, e.g. `require("pk.ui")`.
+- Programs are installed to `/usr/bin/` under short names,
+  e.g. `desktop`. The package manager command is `pk`.
+- OpenOS's own `/lib` and `/bin` are never touched.
+- In the repository all packages sit side by side; whether a file is a
+  library or a program follows from its install path in `files`.
