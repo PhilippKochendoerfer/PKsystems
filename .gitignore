@@ -1,0 +1,10 @@
+# Anything local: Ocelot workspaces, test saves, scratch files (D4)
+/local/
+
+# Claude Code personal settings
+.claude/settings.local.json
+
+# Operating system files
+Thumbs.db
+desktop.ini
+.DS_Store
