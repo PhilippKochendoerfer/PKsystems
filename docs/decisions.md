@@ -106,8 +106,10 @@ It contains one Lua table, readable with OpenOS's `serialization` library.
 - Programs are installed to `/usr/bin/` under short names,
   e.g. `desktop`. The package manager command is `pk`.
 - OpenOS's own `/lib` and `/bin` are never touched.
-- In the repository all packages sit side by side; whether a file is a
-  library or a program follows from its install path in `files`.
+- In the repository every package is a folder `packages/<name>/`, and
+  nothing else lives under `packages/`. All packages sit side by side;
+  whether a file is a library or a program follows from its install
+  path in `files`.
 
 ## D20 Smooth with default settings
 2026-12-26. PKsystems must run smoothly with OpenComputers' default
