@@ -126,3 +126,22 @@ a running surface and tell it directly.
 Why: native programs in windows are a core feature (D9), so the adapter
 must be reliable anyway. One path is simpler, and ui apps start from the
 shell like any program.
+
+## D22 Themes
+2026-12-26. The ui decides how elements look through a theme; apps
+describe only what an element is (e.g. a button with `variant = "danger"`).
+- The theme belongs to the ui and works without any surface installed.
+- Layers, highest first:
+  1. options on an element (`border = "round"`)
+  2. the app's own theme, given when the app starts
+  3. `/etc/pk/theme.user.cfg`: the user's changes, never touched by
+     the package manager
+  4. `/etc/pk/theme.cfg`: installed by a theme package
+  5. the default theme built into the ui
+  Each layer changes only the values it names.
+- A theme has named colours, defaults per element kind and variants.
+  Text and background colour are inherited by an element's children.
+- No selectors as in CSS.
+Why: all apps look the same and change together, a user's changes
+survive updates, and an app can still deliberately look different.
+Element states: #27.
