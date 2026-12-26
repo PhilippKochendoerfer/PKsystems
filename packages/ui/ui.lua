@@ -1,8 +1,9 @@
 -- pk.ui: build GUIs from a description instead of drawing commands.
 --
--- Prototype step 3: describe -> measure -> place -> draw, then react to
--- clicks on buttons and redraw only what changed. Draws on the screen
--- like any OpenOS program (D21).
+-- Prototype step 4: describe -> measure -> place -> draw, react to clicks
+-- on buttons and redraw only what changed. Containers have a box model:
+-- border, padding and gap. Draws on the screen like any OpenOS program
+-- (D21).
 
 local component = require("component")
 local event = require("event")
@@ -11,27 +12,86 @@ local unicode = require("unicode")
 
 local ui = {}
 
-local GAP = 1                 -- space between children of a row
 local FG, BG = 0xFFFFFF, 0x000000
 local BUTTON_FG, BUTTON_BG = 0xFFFFFF, 0x33AA55
 
+-- Border styles: corners top-left, top-right, bottom-left, bottom-right,
+-- then the top line, the vertical line and optionally the bottom line
+-- (default: same as the top line).
+-- block uses half blocks at top and bottom: a cell is about twice as tall
+-- as it is wide, so a half block is as thick as a full block at the side.
+local BORDERS = {
+  single = {"┌", "┐", "└", "┘", "─", "│"},
+  double = {"╔", "╗", "╚", "╝", "═", "║"},
+  thick  = {"┏", "┓", "┗", "┛", "━", "┃"},
+  round  = {"╭", "╮", "╰", "╯", "─", "│"},
+  block  = {"▄", "▄", "▀", "▀", "▄", "█", "▀"},
+}
+
 ---------------------------------------------------------------- building blocks
 -- These only build tables. Nothing is measured or drawn here.
+--
+-- Containers take one table: the children in its list part, the options
+-- as named fields, e.g.
+--   ui.column { padding = {1, 2}, gap = 1, border = "round", title = "Hi",
+--     ui.text("a"), ui.text("b") }
+--
+--   gap      space between children (row: default 1, column: default 0)
+--   padding  space inside the border: a number for all sides, or
+--            {vertical, horizontal}, because a cell is about twice as tall
+--            as it is wide
+--   border   "single", "double", "thick", "round" or "block";
+--            takes one cell per side
+--   title    text in the top border (needs a border)
 
-function ui.column(children)
-  return {kind = "column", children = children}
+local function paddingOf(p)
+  if type(p) == "number" then return p, p end
+  if type(p) == "table" then return p[1] or 0, p[2] or p[1] or 0 end
+  return 0, 0
 end
 
-function ui.row(children)
-  return {kind = "row", children = children}
+local function container(kind, t, defaultGap)
+  local el = {kind = kind, children = {}}
+  for i, child in ipairs(t) do el.children[i] = child end
+  el.gap = t.gap or defaultGap
+  el.padV, el.padH = paddingOf(t.padding)
+  if t.border ~= nil and not BORDERS[t.border] then
+    error("unknown border style: " .. tostring(t.border), 3)
+  end
+  el.border = t.border
+  el.title = t.title and tostring(t.title)
+  return el
+end
+
+function ui.column(t)
+  return container("column", t, 0)
+end
+
+function ui.row(t)
+  return container("row", t, 1)
 end
 
 function ui.text(text)
   return {kind = "text", text = tostring(text)}
 end
 
-function ui.button(label, onClick)
-  return {kind = "button", label = tostring(label), onClick = onClick}
+-- A button is a coloured block with its label in the middle.
+--   options.padding  space around the label, like for containers;
+--                    default {0, 1}. {1, 2} gives a 3 rows tall button,
+--                    easy to hit on touch screens.
+--   options.color    background colour, default green
+function ui.button(label, onClick, options)
+  options = options or {}
+  local el = {kind = "button", label = tostring(label), onClick = onClick}
+  el.padV, el.padH = paddingOf(options.padding or {0, 1})
+  el.color = options.color or BUTTON_BG
+  return el
+end
+
+-- Space a container keeps around its children: border plus padding.
+local function insets(el)
+  local b = el.border and 1 or 0
+  return b + el.padV, b + el.padH     -- top/bottom, left/right
 end
 
 ---------------------------------------------------------------- pass 1: measure
@@ -42,20 +102,25 @@ local function measure(el)
   if el.kind == "text" then
     el.needW, el.needH = unicode.len(el.text), 1
   elseif el.kind == "button" then
-    el.needW, el.needH = unicode.len(el.label) + 4, 1   -- "[ " .. label .. " ]"
-  elseif el.kind == "column" then
-    el.needW, el.needH = 0, 0
-    for _, child in ipairs(el.children) do
-      measure(child)
-      el.needW = math.max(el.needW, child.needW)          -- widest child
-      el.needH = el.needH + child.needH                   -- heights add up
-    end
-  elseif el.kind == "row" then
-    el.needW, el.needH = 0, 0
+    el.needW = unicode.len(el.label) + 2 * el.padH
+    el.needH = 1 + 2 * el.padV
+  else
+    local w, h = 0, 0
     for i, child in ipairs(el.children) do
       measure(child)
-      el.needW = el.needW + child.needW + (i > 1 and GAP or 0)  -- widths add up
-      el.needH = math.max(el.needH, child.needH)                -- tallest child
+      local gap = i > 1 and el.gap or 0
+      if el.kind == "column" then
+        w = math.max(w, child.needW)                     -- widest child
+        h = h + gap + child.needH                        -- heights add up
+      else
+        w = w + gap + child.needW                        -- widths add up
+        h = math.max(h, child.needH)                     -- tallest child
+      end
+    end
+    local iv, ih = insets(el)
+    el.needW, el.needH = w + 2 * ih, h + 2 * iv
+    if el.border and el.title then                       -- "╭ title ╮"
+      el.needW = math.max(el.needW, unicode.len(el.title) + 4)
     end
   end
 end
@@ -69,17 +134,20 @@ local function place(el, x, y, w, h)
   el.x, el.y = x, y
   el.w = math.max(0, math.min(el.needW, w))
   el.h = math.max(0, math.min(el.needH, h))
-  if el.kind == "column" then
-    local cy = y
-    for _, child in ipairs(el.children) do
-      place(child, x, cy, w, y + h - cy)                  -- below the previous one
-      cy = cy + child.needH
-    end
-  elseif el.kind == "row" then
-    local cx = x
-    for _, child in ipairs(el.children) do
-      place(child, cx, y, x + w - cx, el.needH)           -- right of the previous one
-      cx = cx + child.needW + GAP
+  if not el.children then return end
+
+  -- the content area: inside border and padding
+  local iv, ih = insets(el)
+  local cx, cy = x + ih, y + iv
+  local right, bottom = x + el.w - ih, y + el.h - iv    -- first cell outside
+
+  for _, child in ipairs(el.children) do
+    if el.kind == "column" then
+      place(child, cx, cy, right - cx, bottom - cy)      -- below the previous one
+      cy = cy + child.needH + el.gap
+    else
+      place(child, cx, cy, right - cx, bottom - cy)      -- right of the previous one
+      cx = cx + child.needW + el.gap
     end
   end
 end
@@ -92,16 +160,40 @@ local function drawText(gpu, el, text)
   gpu.set(el.x, el.y, unicode.sub(text, 1, el.w))
 end
 
+local function drawBorder(gpu, el)
+  local s = BORDERS[el.border]
+  local w, h = el.w, el.h
+  if w < 2 or h < 2 then return end
+  gpu.setForeground(FG)
+  gpu.setBackground(BG)
+  gpu.set(el.x, el.y, s[1] .. string.rep(s[5], w - 2) .. s[2])
+  gpu.set(el.x, el.y + h - 1, s[3] .. string.rep(s[7] or s[5], w - 2) .. s[4])
+  if h > 2 then
+    local side = string.rep(s[6], h - 2)
+    gpu.set(el.x, el.y + 1, side, true)                  -- true: vertical
+    gpu.set(el.x + w - 1, el.y + 1, side, true)
+  end
+  if el.title and w > 4 then
+    gpu.set(el.x + 1, el.y, unicode.sub(" " .. el.title .. " ", 1, w - 2))
+  end
+end
+
 local function draw(gpu, el)
   if el.kind == "text" then
     gpu.setForeground(FG)
     gpu.setBackground(BG)
     drawText(gpu, el, el.text)
   elseif el.kind == "button" then
+    if el.w <= 0 or el.h <= 0 then return end
     gpu.setForeground(BUTTON_FG)
-    gpu.setBackground(BUTTON_BG)
-    drawText(gpu, el, "[ " .. el.label .. " ]")
+    gpu.setBackground(el.color)
+    gpu.fill(el.x, el.y, el.w, el.h, " ")
+    local label = unicode.sub(el.label, 1, el.w)
+    local lx = el.x + math.floor((el.w - unicode.len(label)) / 2)
+    local ly = el.y + math.floor((el.h - 1) / 2)
+    gpu.set(lx, ly, label)
   else
+    if el.border then drawBorder(gpu, el) end
     for _, child in ipairs(el.children) do
       draw(gpu, child)
     end
@@ -126,30 +218,58 @@ local function findButton(el, x, y)
 end
 
 ---------------------------------------------------------------- compare
--- Only text and buttons draw something; containers just arrange.
--- This collects them, keyed by their place in the tree ("1.2.1" =
--- first child, its second child, its first child), so the same key in
--- the old and the new description means "the same element".
+-- Walk the old and the new description side by side. The same place in
+-- the tree means "the same element". An element is drawn again if what
+-- it draws itself, or its rectangle, changed.
+--
+-- A container with a border draws something itself. If its own part
+-- changed, it is cleared and drawn again together with all its children,
+-- because clearing its rectangle also wipes its children.
 
-local function leaves(el, key, out)
-  out = out or {}
-  if el.children then
-    for i, child in ipairs(el.children) do
-      leaves(child, key .. "." .. i, out)
-    end
-  else
-    out[key] = el
+local function sameRect(a, b)
+  return a.x == b.x and a.y == b.y and a.w == b.w and a.h == b.h
+end
+
+local function sameOwn(a, b)
+  if a.kind ~= b.kind or not sameRect(a, b) then return false end
+  if a.children then return a.border == b.border and a.title == b.title end
+  return (a.text or a.label) == (b.text or b.label) and a.color == b.color
+end
+
+local function countDrawing(el)
+  if not el.children then return 1 end
+  local n = el.border and 1 or 0
+  for _, child in ipairs(el.children) do n = n + countDrawing(child) end
+  return n
+end
+
+local function compare(old, new, toClear, toDraw)
+  local function redraw()
+    if old then toClear[#toClear + 1] = old end
+    toDraw[#toDraw + 1] = new
   end
-  return out
-end
 
-local function content(el)
-  return el.kind .. ":" .. (el.text or el.label or "")
-end
+  -- new element, or a different kind of element at this place
+  if not old or old.kind ~= new.kind then return redraw() end
 
-local function same(a, b)
-  return content(a) == content(b)
-    and a.x == b.x and a.y == b.y and a.w == b.w and a.h == b.h
+  -- text or button: redraw if its text or rectangle changed
+  if not new.children then
+    if not sameOwn(old, new) then redraw() end
+    return
+  end
+
+  -- container with a border whose own part changed: redraw it whole
+  if (old.border or new.border) and not sameOwn(old, new) then
+    return redraw()
+  end
+
+  -- otherwise the container itself stays: look at the children
+  for i, child in ipairs(new.children) do
+    compare(old.children[i], child, toClear, toDraw)
+  end
+  for i = #new.children + 1, #old.children do            -- removed children
+    toClear[#toClear + 1] = old.children[i]
+  end
 end
 
 local function clear(gpu, el)
@@ -157,6 +277,22 @@ local function clear(gpu, el)
     gpu.setBackground(BG)
     gpu.fill(el.x, el.y, el.w, el.h, " ")
   end
+end
+
+-- First clear all old places, then draw all new ones, so clearing never
+-- wipes out something that was just drawn. Returns how many drawing
+-- elements were redrawn and how many there are.
+
+local function drawChanges(gpu, old, new)
+  local toClear, toDraw = {}, {}
+  compare(old, new, toClear, toDraw)
+  for _, el in ipairs(toClear) do clear(gpu, el) end
+  local redrawn = 0
+  for _, el in ipairs(toDraw) do
+    draw(gpu, el)
+    redrawn = redrawn + countDrawing(el)
+  end
+  return redrawn, countDrawing(new)
 end
 
 ---------------------------------------------------------------- run
@@ -175,31 +311,6 @@ local function drawAll(gpu, root, w, h)
   gpu.setBackground(BG)
   gpu.fill(1, 1, w, h, " ")
   draw(gpu, root)
-end
-
--- Later frames: compare with the previous description and draw only
--- what changed. First clear all old places, then draw all new ones, so
--- clearing never wipes out something that was just drawn.
--- Returns how many elements were redrawn and how many there are.
-
-local function drawChanges(gpu, old, new)
-  local before, after = leaves(old, "1"), leaves(new, "1")
-  local changed, total = {}, 0
-  for key, el in pairs(after) do
-    total = total + 1
-    if not before[key] or not same(before[key], el) then
-      changed[#changed + 1] = el
-    end
-  end
-  for key, el in pairs(before) do
-    if not after[key] or not same(el, after[key]) then
-      clear(gpu, el)
-    end
-  end
-  for _, el in ipairs(changed) do
-    draw(gpu, el)
-  end
-  return #changed, total
 end
 
 -- Development aid: with ui.debug = true, the bottom right corner shows
