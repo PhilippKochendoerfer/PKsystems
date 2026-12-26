@@ -10,11 +10,12 @@
 --
 -- Sizes (cells per character, rows):
 --   large   braille, the font as it is       3 cells,  2 rows
---   huge    braille, every pixel doubled     6 cells,  4 rows
---   giant   half blocks, every pixel doubled 12 cells, 8 rows
--- Doubled pixels stay square on purpose: smoothing them was tried and
--- did not look better (tested in Ocelot). Rounder big text would need a
--- bigger, hand drawn font.
+--   huge    braille, 10x16 pixels            6 cells,  4 rows
+--   giant   half blocks, 10x16 pixels        12 cells, 8 rows
+-- huge and giant use the hand drawn glyphs of font16.lua (digits and
+-- letters); every other character is the 5x8 glyph with each pixel
+-- doubled. Smoothing doubled pixels by rule was tried and did not look
+-- better (tested in Ocelot).
 
 local unicode = require("unicode")
 
@@ -137,36 +138,42 @@ M.GLYPHS = {
 }
 local UNKNOWN = "?"
 
--- The text as a pixel bitmap: bm[y][x] = true (1-based), and its size.
-local function bitmap(s)
-  local n = unicode.len(s)
-  local bw = n * (W + GAP)
-  local bm = {}
-  for y = 1, H do bm[y] = {} end
-  for i = 1, n do
-    local glyph = M.GLYPHS[unicode.sub(s, i, i)] or M.GLYPHS[UNKNOWN]
-    local x0, y = (i - 1) * (W + GAP), 0
-    for row in glyph:gmatch("%S+") do
-      y = y + 1
-      for x = 1, W do
-        if row:sub(x, x) == "X" then bm[y][x0 + x] = true end
+-- Put one glyph (rows of "X" and ".") into bm at x0, y0 (0-based
+-- offsets), every pixel scale x scale.
+local function put(bm, glyph, x0, y0, scale)
+  local y = 0
+  for row in glyph:gmatch("%S+") do
+    for x = 1, #row do
+      if row:sub(x, x) == "X" then
+        for sy = 1, scale do
+          for sx = 1, scale do
+            bm[y0 + y * scale + sy][x0 + (x - 1) * scale + sx] = true
+          end
+        end
       end
     end
+    y = y + 1
   end
-  return bm, bw, H
 end
 
--- Every pixel becomes 2x2.
-local function double(bm, bw, bh)
-  local out = {}
-  for y = 1, 2 * bh do out[y] = {} end
-  for y = 1, bh do
-    for x in pairs(bm[y]) do
-      out[2 * y - 1][2 * x - 1], out[2 * y - 1][2 * x] = true, true
-      out[2 * y][2 * x - 1], out[2 * y][2 * x] = true, true
+-- The text as a pixel bitmap: bm[y][x] = true (1-based), and its size.
+-- scale 2: the hand drawn 10x16 glyph where there is one, otherwise the
+-- 5x8 glyph doubled; both are 12 pixels wide with the space.
+local function bitmap(s, scale)
+  local big = scale == 2 and require("pk.ui.font16") or {}
+  local n = unicode.len(s)
+  local step = (W + GAP) * scale
+  local bm = {}
+  for y = 1, H * scale do bm[y] = {} end
+  for i = 1, n do
+    local ch = unicode.sub(s, i, i)
+    if big[ch] then
+      put(bm, big[ch], (i - 1) * step, 0, 1)
+    else
+      put(bm, M.GLYPHS[ch] or M.GLYPHS[UNKNOWN], (i - 1) * step, 0, scale)
     end
   end
-  return out, 2 * bw, 2 * bh
+  return bm, n * step, H * scale
 end
 
 -- bit of the dot in column c (0..1), row r (0..3) of a braille character
@@ -209,8 +216,7 @@ end
 -- The text s in size (a name of SIZES) as one string per cell row.
 function M.render(s, size)
   local sz = M.SIZES[size]
-  local bm, bw, bh = bitmap(s)
-  if sz.scale == 2 then bm, bw, bh = double(bm, bw, bh) end
+  local bm, bw, bh = bitmap(s, sz.scale)
   return (sz.mode == "braille" and braille or half)(bm, bw, bh)
 end
 

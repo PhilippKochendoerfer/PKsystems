@@ -9,6 +9,7 @@
 --   theme.lua       how elements look (D22)        (pk.ui.theme)
 --   shape.lua       filled areas with round corners (pk.ui.shape)
 --   font.lua        big text from a pixel font     (pk.ui.font)
+--   font16.lua      hand drawn glyphs for huge, giant (pk.ui.font16)
 --   layout/*.lua    elements that arrange others   (pk.ui.layout.<name>)
 --   elements/*.lua  elements that show something   (pk.ui.elements.<name>)
 
