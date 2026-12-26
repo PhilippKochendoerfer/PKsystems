@@ -1,6 +1,6 @@
 -- pk.ui: build GUIs from a description instead of drawing commands.
 --
--- Prototype step 6e: describe -> measure -> place -> draw, react to clicks
+-- Prototype step 6f: describe -> measure -> place -> draw, react to clicks
 -- on buttons and redraw only what changed. Draws on the screen like any
 -- OpenOS program (D21).
 --

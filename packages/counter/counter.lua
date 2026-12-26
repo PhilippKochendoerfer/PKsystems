@@ -125,5 +125,6 @@ end
 
 ui.run(view, {
   debug = true,                         -- show how much each click redraws
-  theme = { button = { radius = "full" } },   -- the app's own theme: pills
+  -- the app's own theme: one row pills
+  theme = { button = { size = "compact", radius = "full" } },
 })
