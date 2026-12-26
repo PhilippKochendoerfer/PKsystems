@@ -1,5 +1,8 @@
 -- pk.ui.elements.text: one line of text.
 --   ui.text(s, options)
+--   options.fg    text colour; default: inherited from the parent
+--   options.bg    background colour; default: inherited. If set, the
+--                 whole rectangle of the text is filled with it.
 --   options.grow  a share of the free space in the direction of the
 --                 container; two children with grow = 1 get half each
 
@@ -15,18 +18,25 @@ end
 
 function text:draw(gpu)
   if self.w <= 0 or self.h <= 0 then return end
-  gpu.setForeground(E.FG)
-  gpu.setBackground(E.BG)
+  gpu.setForeground(self.fgUsed)
+  gpu.setBackground(self.bgUsed)
+  if self.bg then gpu.fill(self.x, self.y, self.w, self.h, " ") end
   gpu.set(self.x, self.y, unicode.sub(self.text, 1, self.w))
 end
 
 function text:sameOwn(old)
   return E.sameRect(self, old) and self.text == old.text
+     and self:sameColors(old)
 end
 
 local function new(s, options)
   options = options or {}
-  return setmetatable({text = tostring(s), grow = E.growOf(options.grow, 3)}, text)
+  return setmetatable({
+    text = tostring(s),
+    fg = options.fg,
+    bg = options.bg,
+    grow = E.growOf(options.grow, 3),
+  }, text)
 end
 
 return {proto = text, new = new}

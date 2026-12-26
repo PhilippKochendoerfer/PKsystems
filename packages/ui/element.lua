@@ -15,9 +15,18 @@
 
 local M = {}
 
--- Colours until there is a theme.
+-- Colours until there is a theme. FG and BG are what the screen starts
+-- with; everything else inherits from there.
 M.FG, M.BG = 0xFFFFFF, 0x000000
 M.BUTTON_FG, M.BUTTON_BG = 0xFFFFFF, 0x33AA55
+
+-- Clear an element's place with what is behind it.
+function M.clear(gpu, el)
+  if el.w > 0 and el.h > 0 then
+    gpu.setBackground(el.behind or M.BG)
+    gpu.fill(el.x, el.y, el.w, el.h, " ")
+  end
+end
 
 ---------------------------------------------------------------- prototypes
 -- extend(parent) makes a new prototype that inherits from parent: what it
@@ -81,10 +90,24 @@ function element:measure()
   self.needW, self.needH = 0, 0
 end
 
--- pass 2, from the outside in: this is my rectangle.
-function element:place(x, y, w, h)
+-- pass 2, from the outside in: this is my rectangle, and these are the
+-- colours of my parent. Colours are inherited: what I do not set myself
+-- comes from my parent.
+--   self.fgUsed, self.bgUsed  the colours I draw with
+--   self.behind               my parent's background: what is behind me,
+--                             used to clear my place
+function element:place(x, y, w, h, fg, bg)
   self.x, self.y = x, y
   self.w, self.h = math.max(0, w), math.max(0, h)
+  self.fgUsed = self.fg or fg
+  self.bgUsed = self.bg or bg
+  self.behind = bg
+end
+
+-- Do my colours, as inherited, match the old version?
+function element:sameColors(old)
+  return self.fgUsed == old.fgUsed and self.bgUsed == old.bgUsed
+     and self.behind == old.behind
 end
 
 -- Draw myself into my rectangle, nothing outside it.

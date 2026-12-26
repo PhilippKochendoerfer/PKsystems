@@ -1,6 +1,6 @@
 -- pk.ui: build GUIs from a description instead of drawing commands.
 --
--- Prototype step 6a: describe -> measure -> place -> draw, react to clicks
+-- Prototype step 6b: describe -> measure -> place -> draw, react to clicks
 -- on buttons and redraw only what changed. Draws on the screen like any
 -- OpenOS program (D21).
 --
@@ -28,17 +28,10 @@ ui.screen = require("pk.ui.layout.screen").new
 -- wipes out something that was just drawn. Returns how many drawing
 -- elements were redrawn and how many there are.
 
-local function clear(gpu, el)
-  if el.w > 0 and el.h > 0 then
-    gpu.setBackground(E.BG)
-    gpu.fill(el.x, el.y, el.w, el.h, " ")
-  end
-end
-
 local function drawChanges(gpu, old, new)
   local toClear, toDraw = {}, {}
   E.compare(old, new, toClear, toDraw)
-  for _, el in ipairs(toClear) do clear(gpu, el) end
+  for _, el in ipairs(toClear) do E.clear(gpu, el) end
   local redrawn = 0
   for _, el in ipairs(toDraw) do
     el:draw(gpu)
@@ -50,20 +43,21 @@ end
 ---------------------------------------------------------------- run
 -- Ask the app for its description, then measure and place it. The
 -- outermost element is always a screen that fills the whole area; if the
--- app gives something else, it is wrapped in a default screen.
+-- app gives something else, it is wrapped in a default screen. The
+-- screen starts with the default colours; everything inherits from there.
 
 local function build(view, w, h)
   local root = view()
   if root.kind ~= "screen" then root = ui.screen { root } end
   root:measure(true)
-  root:place(1, 1, w, h)
+  root:place(1, 1, w, h, E.FG, E.BG)
   return root
 end
 
 -- First frame: clear the screen and draw everything.
 
 local function drawAll(gpu, root, w, h)
-  gpu.setBackground(E.BG)
+  gpu.setBackground(root.bgUsed)
   gpu.fill(1, 1, w, h, " ")
   root:draw(gpu)
 end

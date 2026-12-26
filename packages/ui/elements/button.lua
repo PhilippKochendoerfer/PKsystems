@@ -4,6 +4,8 @@
 --                    default {0, 1}. {1, 2} gives a 3 rows tall button,
 --                    easy to hit on touch screens.
 --   options.color    background colour, default green
+--   options.fg       label colour, default white (not inherited: the
+--                    button has its own background)
 --   options.grow     a share of the free space, see text
 
 local unicode = require("unicode")
@@ -19,8 +21,8 @@ end
 
 function button:draw(gpu)
   if self.w <= 0 or self.h <= 0 then return end
-  gpu.setForeground(E.BUTTON_FG)
-  gpu.setBackground(self.color)
+  gpu.setForeground(self.fgUsed)
+  gpu.setBackground(self.bgUsed)
   gpu.fill(self.x, self.y, self.w, self.h, " ")
   local label = unicode.sub(self.label, 1, self.w)
   local lx = self.x + math.floor((self.w - unicode.len(label)) / 2)
@@ -30,7 +32,7 @@ end
 
 function button:sameOwn(old)
   return E.sameRect(self, old) and self.label == old.label
-     and self.color == old.color
+     and self:sameColors(old)
 end
 
 -- The whole rectangle reacts to clicks.
@@ -44,7 +46,8 @@ local function new(label, onClick, options)
   options = options or {}
   local el = {label = tostring(label), onClick = onClick}
   el.padV, el.padH = E.paddingOf(options.padding or {0, 1})
-  el.color = options.color or E.BUTTON_BG
+  el.bg = options.color or E.BUTTON_BG
+  el.fg = options.fg or E.BUTTON_FG
   el.grow = E.growOf(options.grow, 3)
   return setmetatable(el, button)
 end

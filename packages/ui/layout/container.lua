@@ -13,6 +13,9 @@
 --   border   "single", "double", "thick", "round" or "block";
 --            takes one cell per side
 --   title    text in the top border (needs a border)
+--   fg       text and border colour; default: inherited from the parent
+--   bg       background colour, fills the whole rectangle; default:
+--            inherited (nothing is filled)
 --   align    how children lie across the direction of the container
 --            (column: left/right, row: top/bottom):
 --            "start" (default), "center", "end" or "stretch" (as wide or
@@ -29,12 +32,14 @@ local element, extend = E.element, E.extend
 -- (default: same as the top line).
 -- block uses half blocks at top and bottom: a cell is about twice as tall
 -- as it is wide, so a half block is as thick as a full block at the side.
+-- outer = true: the empty half of those cells lies outside the container,
+-- so it gets the colour behind the container, not the container's own.
 local BORDERS = {
   single = {"┌", "┐", "└", "┘", "─", "│"},
   double = {"╔", "╗", "╚", "╝", "═", "║"},
   thick  = {"┏", "┓", "┗", "┛", "━", "┃"},
   round  = {"╭", "╮", "╰", "╯", "─", "│"},
-  block  = {"▄", "▄", "▀", "▀", "▄", "█", "▀"},
+  block  = {"▄", "▄", "▀", "▀", "▄", "█", "▀", outer = true},
 }
 
 local ALIGN = {start = true, center = true, ["end"] = true, stretch = true}
@@ -77,8 +82,8 @@ end
 --          or the whole width/height (stretch).
 -- If there is not enough space, rectangles get smaller than needed and
 -- drawing cuts the rest off.
-function container:place(x, y, w, h)
-  element.place(self, x, y, w, h)
+function container:place(x, y, w, h, fg, bg)
+  element.place(self, x, y, w, h, fg, bg)
 
   -- the content area: inside border and padding
   local iv, ih = self:insets()
@@ -127,9 +132,9 @@ function container:place(x, y, w, h)
       offset = crossSize - c
     end
     if vertical then
-      child:place(cx + offset, pos, c, m)
+      child:place(cx + offset, pos, c, m, self.fgUsed, self.bgUsed)
     else
-      child:place(pos, cy + offset, m, c)
+      child:place(pos, cy + offset, m, c, self.fgUsed, self.bgUsed)
     end
     pos = pos + m + self.gap
   end
@@ -139,8 +144,8 @@ function container:drawBorder(gpu)
   local s = BORDERS[self.border]
   local w, h = self.w, self.h
   if w < 2 or h < 2 then return end
-  gpu.setForeground(E.FG)
-  gpu.setBackground(E.BG)
+  gpu.setForeground(self.fgUsed)
+  gpu.setBackground(s.outer and self.behind or self.bgUsed)
   gpu.set(self.x, self.y, s[1] .. string.rep(s[5], w - 2) .. s[2])
   gpu.set(self.x, self.y + h - 1, s[3] .. string.rep(s[7] or s[5], w - 2) .. s[4])
   if h > 2 then
@@ -154,6 +159,10 @@ function container:drawBorder(gpu)
 end
 
 function container:draw(gpu)
+  if self.bg and self.w > 0 and self.h > 0 then
+    gpu.setBackground(self.bgUsed)
+    gpu.fill(self.x, self.y, self.w, self.h, " ")
+  end
   if self.border then self:drawBorder(gpu) end
   for _, child in ipairs(self.children) do
     child:draw(gpu)
@@ -162,15 +171,18 @@ end
 
 function container:sameOwn(old)
   return E.sameRect(self, old) and self.border == old.border
-     and self.title == old.title
+     and self.title == old.title and self.bg == old.bg
+     and self:sameColors(old)
 end
 
--- A container with a border draws something itself. If its own part
+-- A container with a border or a background draws something itself.
+-- If its own part
 -- changed, it is cleared and drawn again together with all its children,
 -- because clearing its rectangle also wipes its children. Otherwise the
 -- container stays and only its children are compared.
 function container:compare(old, toClear, toDraw)
-  if (old.border or self.border) and not self:sameOwn(old) then
+  local drawsItself = old.border or self.border or old.bg or self.bg
+  if drawsItself and not self:sameOwn(old) then
     return E.redraw(old, self, toClear, toDraw)
   end
   for i, child in ipairs(self.children) do
@@ -189,7 +201,7 @@ function container:find(x, y)
 end
 
 function container:countDrawing()
-  local n = self.border and 1 or 0
+  local n = (self.border or self.bg) and 1 or 0
   for _, child in ipairs(self.children) do n = n + child:countDrawing() end
   return n
 end
@@ -206,6 +218,7 @@ local function new(proto, t, defaultGap)
   end
   el.border = t.border
   el.title = t.title and tostring(t.title)
+  el.fg, el.bg = t.fg, t.bg
   if t.align ~= nil and not ALIGN[t.align] then
     error("unknown align: " .. tostring(t.align), 3)
   end
