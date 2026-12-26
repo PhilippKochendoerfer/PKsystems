@@ -15,13 +15,17 @@ wget -f https://raw.githubusercontent.com/PhilippKochendoerfer/PKsystems/main/pa
 /tmp/pk.lua install pk
 ```
 
+This takes the newest tagged pk. As long as pk has no tag yet, use
+`/tmp/pk.lua install --ref=main pk`.
+
 Or from a disk that `pk pack` wrote with pk on it: type `install`.
 
 ## Use
 
 ```
 pk install ui-examples            # also installs ui, which it needs
-pk install --ref=ui-v0.1.0 ui     # a tagged version
+pk install counter@0.1.0          # an older version
+pk install --ref=main counter     # not tested yet: as on main
 pk install --from=/home/packages counter
 pk uninstall --deps ui-examples   # and ui, if nothing else needs it
 pk pack /mnt/abc counter          # counter and ui onto a disk
@@ -30,6 +34,20 @@ pk list
 
 ### install
 
+- By default from GitHub, only tested versions: the git tags
+  `<package>-v<version>`. `counter@0.1.0` takes that version, `counter`
+  the newest tag.
+- Each dependency comes from its newest tag that fits the version asked
+  for (D16): `counter 0.1.0` needing `ui 0.1.0` gets `ui 0.1.3` if that
+  is tagged. Without a fitting tag, from where the package that needs
+  it came from, with a warning.
+- The tags are asked from GitHub's API
+  (`git/matching-refs/tags/<package>-v`), once per package and run.
+  Without login GitHub allows 60 such requests per hour and IP; on a
+  server all computers share one.
+- `--ref=<branch or tag>` takes everything from there instead, e.g.
+  `--ref=main`, or a work branch to test several changed packages
+  together.
 - Dependencies (`depends` in `package.cfg`, D15) are installed first,
   recursively, if missing. An installed dependency is kept, even if its
   version is not the one asked for (D16); that only gives a warning.
@@ -75,7 +93,8 @@ pk itself is installed only if it is packed too:
 `pk pack --installer /mnt/abc pk counter`.
 
 By default `pack` takes the packages from this computer, so they must
-be installed; `--ref` or `--from` take them from GitHub or a folder.
+be installed. `--github` (or a `name@version`) takes them from GitHub
+tags as `install` does; `--ref` or `--from` as for `install`.
 
 The installer is a `.install` file on the disk: OpenOS `install` runs
 it instead of copying (read in OpenOS 1.8.9,

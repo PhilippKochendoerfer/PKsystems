@@ -1,8 +1,8 @@
 -- pk: the package manager of PKsystems (#11).
 --
---   pk install [--ref=<branch or tag>] [--from=<folder>] [<package>...]
+--   pk install [--ref=<branch or tag>] [--from=<folder>] [<package>[@<version>]...]
 --   pk uninstall [--deps] [--force] [--yes] <package>...
---   pk pack [--installer] [--ref=...] [--from=...] <target> <package>...
+--   pk pack [--installer] [--github] [--ref=...] [--from=...] <target> <package>[@<version>]...
 --   pk list
 --
 -- install    reads the package's package.cfg (D15, D18), installs missing
@@ -29,7 +29,11 @@
 -- list       shows the installed packages and their versions.
 --
 -- Sources for install and pack:
---   GitHub      default for install; --ref picks a branch or tag
+--   GitHub tags default for install (--github for pack): each package
+--               from a tag <package>-v<version>; name@version picks
+--               one, else the newest, for dependencies the newest that
+--               fits (D16)
+--   --ref       everything from one branch or tag on GitHub
 --   --from      either a folder with one folder per package, like
 --               packages/ in the repository, or a packed disk (it has
 --               etc/pk/installed/)
@@ -47,6 +51,7 @@ local shell = require("shell")
 local term = require("term")
 
 local REPO = "https://raw.githubusercontent.com/PhilippKochendoerfer/PKsystems/"
+local API = "https://api.github.com/repos/PhilippKochendoerfer/PKsystems/git/matching-refs/tags/"
 local RECORDS = "/etc/pk/installed/"
 
 ---------------------------------------------------------------- files
@@ -159,19 +164,82 @@ end
 --   names() -> all packages it holds (only packed disks; else nil)
 --   label
 
+local function parseCfg(name, text, reason)
+  local cfg = text and serialization.unserialize(text)
+  if type(cfg) ~= "table" or cfg.name ~= name then
+    return nil, tostring(reason or "not a package")
+  end
+  return cfg
+end
+
 -- The repository layout: <package>/package.cfg and the files beside it.
 local function repoSource(get, label)
   return {
     label = label,
-    package = function(name)
-      local text, reason = get(name, "package.cfg")
-      local cfg = text and serialization.unserialize(text)
-      if type(cfg) ~= "table" or cfg.name ~= name then
-        return nil, tostring(reason or "not a package")
-      end
-      return cfg
-    end,
+    package = function(name) return parseCfg(name, get(name, "package.cfg")) end,
     read = get,
+  }
+end
+
+-- GitHub, each package from one of its tags <package>-v<version>: the
+-- version asked for exactly, else the newest that fits the version
+-- asked for (D16), else the newest. A dependency without a fitting tag
+-- is taken from where the package that needs it came from.
+local function tagSource()
+  local refOf, cache = {}, {}
+
+  -- The versions that have a tag, newest first; or nil and the reason.
+  local function tagged(name)
+    if not cache[name] then
+      local body, reason = download(API .. name .. "-v")
+      if not body then return nil, reason end
+      if not body:match("^%s*%[") then        -- e.g. the rate limit
+        return nil, body:match('"message"%s*:%s*"([^"]*)"') or "unexpected answer"
+      end
+      local list = {}
+      local pattern = '"refs/tags/' .. (name:gsub("%p", "%%%0")) .. '%-v(%d+%.%d+%.%d+)"'
+      for version in body:gmatch(pattern) do list[#list + 1] = version end
+      table.sort(list, function(a, b) return compare(a, b) > 0 end)
+      cache[name] = list
+    end
+    return cache[name]
+  end
+
+  local function get(name, path)
+    return download(REPO .. refOf[name] .. "/packages/" .. name .. "/" .. path)
+  end
+
+  return {
+    label = "GitHub, tested versions (tags)",
+    read = get,
+    package = function(name, want, exact, parent)
+      local ref
+      if exact then
+        ref = name .. "-v" .. want
+      else
+        local list, reason = tagged(name)
+        if not list then return nil, "no list of tags: " .. tostring(reason) end
+        for _, version in ipairs(list) do
+          if not want or satisfies(version, want) then
+            ref = name .. "-v" .. version
+            break
+          end
+        end
+        if not ref and parent and refOf[parent] then
+          ref = refOf[parent]
+          io.stderr:write("  warning: no tag of " .. name .. " fits " .. tostring(want)
+                          .. "; taking it from " .. ref .. "\n")
+        elseif not ref then
+          return nil, want and ("no tag fits " .. want) or "no tested version (tag); try --ref=main"
+        end
+      end
+      refOf[name] = ref
+      local cfg, reason = parseCfg(name, get(name, "package.cfg"))
+      if cfg and exact and cfg.version ~= want then
+        io.stderr:write("  warning: tag " .. ref .. " holds version " .. tostring(cfg.version) .. "\n")
+      end
+      return cfg, reason
+    end,
   }
 end
 
@@ -194,7 +262,17 @@ local function installedSource(root, label)
   }
 end
 
-local function sourceOf(options, default)
+-- default: "tags" (GitHub tags) or "here" (this computer). specs ask for
+-- a version (name@version): that needs GitHub tags. nil and the reason
+-- if that does not fit.
+local function sourceOf(options, default, specs)
+  local versioned = false
+  for _, spec in ipairs(specs) do
+    if spec.version then versioned = true end
+  end
+  if versioned and (options.from or options.ref) then
+    return nil, "name@version takes the version from GitHub tags; leave out --from and --ref"
+  end
   if options.from then
     local root = shell.resolve(options.from)
     if fs.isDirectory(fs.concat(root, RECORDS)) then
@@ -204,13 +282,27 @@ local function sourceOf(options, default)
       return readFile(fs.concat(root, name, path))
     end, root)
   end
-  if default == "here" and not options.ref then
+  if options.ref then
+    local ref = options.ref
+    return repoSource(function(name, path)
+      return download(REPO .. ref .. "/packages/" .. name .. "/" .. path)
+    end, "GitHub " .. ref)
+  end
+  if default == "here" and not versioned and not options.github then
     return installedSource("/", "this computer")
   end
-  local ref = options.ref or "main"
-  return repoSource(function(name, path)
-    return download(REPO .. ref .. "/packages/" .. name .. "/" .. path)
-  end, "GitHub " .. ref)
+  return tagSource()
+end
+
+-- "counter@0.1.0" -> {name = "counter", version = "0.1.0"}
+local function parseSpecs(list)
+  local specs = {}
+  for _, arg in ipairs(list) do
+    local name, version = arg:match("^([^@]+)@(.+)$")
+    if version and not parse(version) then return nil, arg .. ": not a version" end
+    specs[#specs + 1] = {name = name or arg, version = version}
+  end
+  return specs
 end
 
 ---------------------------------------------------------------- copying
@@ -218,8 +310,9 @@ end
 -- Collects name and its dependencies from source, dependencies first.
 -- order is a list of package tables; seen maps names to them. kept(name)
 -- may give an installed record to use instead of asking the source; it
--- is marked kept = true.
-local function collect(name, source, order, seen, path, kept)
+-- is marked kept = true. want, exact and parent go to source.package:
+-- the version asked for, whether exactly, and who needs the package.
+local function collect(name, source, order, seen, path, kept, want, exact, parent)
   if seen[name] then return true end
   if path[name] then
     io.stderr:write(name .. ": dependency loop\n")
@@ -232,13 +325,13 @@ local function collect(name, source, order, seen, path, kept)
     return true
   end
   path[name] = true
-  local cfg, reason = source.package(name)
+  local cfg, reason = source.package(name, want, exact, parent)
   if not cfg then
-    io.stderr:write(name .. ": no package (" .. reason .. ")\n")
+    io.stderr:write(name .. ": no package (" .. tostring(reason) .. ")\n")
     return false
   end
   for _, dep in ipairs(sortedKeys(cfg.depends or {})) do
-    if not collect(dep, source, order, seen, path, kept) then
+    if not collect(dep, source, order, seen, path, kept, cfg.depends[dep], false, name) then
       io.stderr:write(name .. ": dependency " .. dep .. " failed\n")
       return false
     end
@@ -270,20 +363,23 @@ end
 
 ---------------------------------------------------------------- install
 
--- wanted: the packages named; keepNewer: skip a named package that is
--- installed in the same or a newer version. autoOf(name) says whether a
--- named package counts as installed only as a dependency.
+-- wanted: the packages named, as specs {name, version}; keepNewer: skip
+-- a named package that is installed in the same or a newer version.
+-- autoOf(name) says whether a named package counts as installed only as
+-- a dependency.
 local function install(source, wanted, keepNewer, autoOf)
   local installed = loadRecords("/")
   local named = {}
-  for _, name in ipairs(wanted) do named[name] = true end
+  for _, spec in ipairs(wanted) do named[spec.name] = true end
   -- installed dependencies are kept and not asked for again
   local function kept(name)
     return not named[name] and installed[name]
   end
   local order, seen, failed = {}, {}, 0
-  for _, name in ipairs(wanted) do
-    if not collect(name, source, order, seen, {}, kept) then failed = failed + 1 end
+  for _, spec in ipairs(wanted) do
+    if not collect(spec.name, source, order, seen, {}, kept, spec.version, spec.version ~= nil) then
+      failed = failed + 1
+    end
   end
 
   local final = {}   -- the version each package has after this run
@@ -504,19 +600,20 @@ local pk = assert(loadfile(install.from .. ".pk/pk.lua"))
 pk("install", "--from=" .. install.from)
 ]]
 
-local function pack(target, names, options)
+local function pack(target, specs, source)
   local root = shell.resolve(target)
   if not fs.isDirectory(root) then
     io.stderr:write(target .. ": not a folder\n")
     return 1
   end
-  local source = sourceOf(options, "here")
   io.write("from " .. source.label .. " to " .. root .. "\n")
   local order, seen = {}, {}
   local named = {}
-  for _, name in ipairs(names) do
-    named[name] = true
-    if not collect(name, source, order, seen, {}) then return 1 end
+  for _, spec in ipairs(specs) do named[spec.name] = true end
+  for _, spec in ipairs(specs) do
+    if not collect(spec.name, source, order, seen, {}, nil, spec.version, spec.version ~= nil) then
+      return 1
+    end
   end
   for _, cfg in ipairs(order) do
     io.write(cfg.name .. " " .. tostring(cfg.version) .. (named[cfg.name] and "" or " (dependency)") .. "\n")
@@ -541,26 +638,36 @@ end
 
 local USAGE = [[
 Usage:
-  pk install [--ref=<branch or tag>] [--from=<folder>] [<package>...]
+  pk install [--ref=<branch or tag>] [--from=<folder>] [<package>[@<version>]...]
   pk uninstall [--deps] [--force] [--yes] <package>...
-  pk pack [--installer] [--ref=...] [--from=...] <target> <package>...
+  pk pack [--installer] [--github] [--ref=...] [--from=...] <target> <package>[@<version>]...
   pk list
 ]]
 
 local args, options = shell.parse(...)
 local command = table.remove(args, 1)
+local target = command == "pack" and table.remove(args, 1)
+local specs, reason = parseSpecs(args)
+local source
+if specs and (command == "install" or command == "pack") then
+  source, reason = sourceOf(options, command == "pack" and "here" or "tags", specs)
+end
+if not specs or reason then
+  io.stderr:write(tostring(reason) .. "\n")
+  return
+end
 
 if command == "install" then
-  local source = sourceOf(options, "github")
-  local wanted, keepNewer, autoOf = args, false, function() return false end
-  if #args == 0 then
-    if not source.names then
+  local wanted, keepNewer, autoOf = specs, false, function() return false end
+  if #specs == 0 then
+    if not source.names or not options.from then
       io.write(USAGE)
       return
     end
     -- everything on a packed disk, as it was packed
     local disk = loadRecords(shell.resolve(options.from))
-    wanted, keepNewer = source.names(), true
+    wanted, keepNewer = {}, true
+    for _, name in ipairs(source.names()) do wanted[#wanted + 1] = {name = name} end
     autoOf = function(name) return disk[name].auto == true end
   end
   io.write("from " .. source.label .. "\n")
@@ -574,8 +681,8 @@ if command == "install" then
 elseif command == "uninstall" and #args > 0 then
   uninstall(args, options)
 
-elseif command == "pack" and #args > 1 then
-  pack(table.remove(args, 1), args, options)
+elseif command == "pack" and target and #specs > 0 then
+  pack(target, specs, source)
 
 elseif command == "list" then
   local records = loadRecords("/")
