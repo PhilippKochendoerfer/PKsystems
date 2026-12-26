@@ -11,8 +11,9 @@
 --   or a number. Always limited to half the shorter side.
 -- Small radii look alike (2 and 3 remove the same dot, seen in Ocelot),
 -- hence the named steps.
--- One row tall and round: the font's half circles ◖ ◗ instead, because
--- four dots of height are too few for a curve.
+-- One row tall: four dots of height are too few for a curve, so every
+-- radius takes off just the outer corner dots (a button with rounded
+-- corners). Only "full" gives the font's half circles ◖ ◗ (a pill).
 
 local unicode = require("unicode")
 
@@ -69,13 +70,14 @@ function M.fill(gpu, x, y, w, h, r, color, behind)
   gpu.setBackground(color)
   gpu.fill(x, y, w, h, " ")
   if not r then return end
+  local pill = h == 1 and r == M.RADIUS.full
   local W, H = w * 2, h * 4
   r = math.min(r, W / 2, H / 2)
   if r < 2 then return end                 -- r = 1 removes no dot
 
   gpu.setForeground(color)
   gpu.setBackground(behind)
-  if h == 1 then                           -- one row: half circles
+  if pill then                             -- one row, "full": half circles
     if w >= 2 then
       gpu.set(x, y, "◖")
       gpu.set(x + w - 1, y, "◗")

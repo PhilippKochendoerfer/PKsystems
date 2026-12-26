@@ -10,8 +10,10 @@
 --   options.fg       label colour; default from the variant (not
 --                    inherited: the button has its own background)
 --   options.radius   round corners: "small", "medium", "large", "full"
---                    or a number (see shape.lua); "full" on a one row
---                    button gives a pill ◖ label ◗. Default from the theme.
+--                    or a number (see shape.lua); on a one row button
+--                    every radius rounds the corners a little, only
+--                    "full" gives a pill ◖ label ◗. false: square.
+--                    Default from the theme ("small").
 --   options.grow     a share of the free space, see text
 
 local unicode = require("unicode")
