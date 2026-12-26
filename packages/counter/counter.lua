@@ -11,8 +11,8 @@ local count = 0
 
 local function view()
   return ui.column { variant = "card", gap = 1,
-    ui.text("Counter"),
-    ui.text(tostring(count)),
+    ui.text("Counter", {variant = "title"}),
+    ui.text(tostring(count), {size = "huge"}),
     ui.row {
       ui.button("-1", function() count = count - 1 end),
       ui.button("+1", function() count = count + 1 end, {variant = "primary"}),
