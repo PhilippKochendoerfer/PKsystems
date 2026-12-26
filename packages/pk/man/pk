@@ -1,28 +1,62 @@
 NAME
-  pk - install PKsystems packages
+  pk - install, remove and pack PKsystems packages
 
 SYNOPSIS
-  pk install [--ref=REF] [--from=FOLDER] PACKAGE...
+  pk install [--ref=REF] [--from=FOLDER] [PACKAGE...]
+  pk uninstall [--deps] [--force] [--yes] PACKAGE...
+  pk pack [--installer] [--ref=REF] [--from=FOLDER] TARGET PACKAGE...
   pk list
 
 DESCRIPTION
   install
     Installs each PACKAGE: its dependencies that are missing first,
     then its files, as its package.cfg lists them. A PACKAGE named here
-    is installed again even if it is installed already. An installed
-    dependency of another version than asked for only gives a warning.
+    is installed again even if it is installed already. Installed
+    dependencies are kept; one of another version than asked for only
+    gives a warning.
 
     --ref=REF      a branch or tag on GitHub; default main
-    --from=FOLDER  a local folder with one folder per package instead
-                   of GitHub, e.g. a copy of the repository's packages/
+    --from=FOLDER  a local folder instead of GitHub: either one folder
+                   per package, like the repository's packages/, or a
+                   disk written by pk pack
+
+    Without PACKAGE and with --from a packed disk, installs everything
+    on the disk, but keeps packages installed in the same or a newer
+    version.
+
+  uninstall
+    Removes each PACKAGE: deletes its files and the folders below
+    /usr/lib/pk, /usr/share/pk and /etc/pk that become empty. Refuses
+    if another installed package depends on it.
+
+    --force  remove it even so
+    --deps   also offer to remove packages that came only as a
+             dependency and that nothing needs any more; pick them in
+             a checkbox menu (Up/Down, Space, Enter, Q). Packages you
+             keep there count as installed on purpose from then on.
+    --yes    do not ask; with --deps, remove all of them
+
+  pack
+    Writes each PACKAGE and all its dependencies to TARGET, e.g. a
+    disk, laid out as installed. On another computer, OpenOS install
+    then copies the disk as it is; pk is not needed there. By default
+    the packages are taken from this computer; --ref or --from take
+    them from GitHub or a folder.
+
+    --installer  also put pk on the disk as installer: install then
+                 lets pk install the packages, without overwriting
+                 newer versions. pk itself is installed only if pk is
+                 one of the PACKAGEs.
 
   list
-    Shows the installed packages and their versions.
+    Shows the installed packages and their versions; (auto) marks
+    those that came only as a dependency.
 
-  What is installed is kept in /etc/pk/installed.cfg. After installing
-  a library, type reboot: libraries stay loaded until then.
+  What is installed is kept in /etc/pk/installed/, one file per
+  package. After installing a library, type reboot: libraries stay
+  loaded until then.
 
-  Installing needs an internet card, except with --from.
+  Installing from GitHub needs an internet card.
 
 EXAMPLES
   pk install ui-examples
@@ -31,5 +65,11 @@ EXAMPLES
   pk install --ref=ui-v0.1.0 ui
     Installs ui as tagged ui-v0.1.0.
 
-  pk install --from=/mnt/abc/packages counter
-    Installs counter from a disk.
+  pk uninstall --deps ui-examples
+    Removes ui-examples and offers to remove ui too.
+
+  pk pack /mnt/abc counter
+    Writes counter and ui to the disk at /mnt/abc. Elsewhere: install.
+
+  pk pack --installer /mnt/abc pk counter
+    The same, plus pk, and pk does the installing.

@@ -1,10 +1,7 @@
 # pk
 
-The package manager of PKsystems: installs packages of this repository
-on an OpenComputers machine. Stage 1 of #11: install with dependencies,
-from GitHub (a branch or tag) or from a local folder, and remember what
-is installed. Replacing too old dependencies and uninstalling come with
-stage 2.
+The package manager of PKsystems: installs, removes and packs packages
+of this repository on an OpenComputers machine (#11).
 
 Version 0.1.0. Needs OpenOS; an internet card for GitHub.
 
@@ -18,24 +15,79 @@ wget -f https://raw.githubusercontent.com/PhilippKochendoerfer/PKsystems/main/pa
 /tmp/pk.lua install pk
 ```
 
+Or from a disk that `pk pack` wrote with pk on it: type `install`.
+
 ## Use
 
 ```
 pk install ui-examples            # also installs ui, which it needs
 pk install --ref=ui-v0.1.0 ui     # a tagged version
-pk install --from=/mnt/abc/packages counter
+pk install --from=/home/packages counter
+pk uninstall --deps ui-examples   # and ui, if nothing else needs it
+pk pack /mnt/abc counter          # counter and ui onto a disk
 pk list
 ```
 
+### install
+
 - Dependencies (`depends` in `package.cfg`, D15) are installed first,
-  recursively, if missing. An installed dependency of another version
-  than asked for (D16) gives a warning and is kept.
+  recursively, if missing. An installed dependency is kept, even if its
+  version is not the one asked for (D16); that only gives a warning.
 - Packages named on the command line are installed again, even if they
   are installed already; existing files are overwritten.
-- `/etc/pk/installed.cfg` keeps per package its version and the files it
-  wrote.
 - After installing a library, `reboot`: `require` keeps loaded
   libraries until then.
+
+### uninstall
+
+- Deletes the files of the package and the folders below `/usr/lib/pk`,
+  `/usr/share/pk` and `/etc/pk` that become empty. Shared folders like
+  `/usr/bin` stay.
+- Refuses if another installed package depends on it; `--force`
+  removes it anyway.
+- `--deps` also offers the packages that came only as a dependency and
+  that nothing needs any more, in a checkbox menu. Unchecked ones stay
+  and count as installed on purpose from then on. `--yes` removes
+  without asking.
+
+### pack
+
+Writes packages with all their dependencies to a folder, usually a
+disk, laid out as they are installed:
+
+```
+/mnt/abc/usr/lib/pk/ui/ui.lua
+/mnt/abc/usr/bin/counter.lua
+/mnt/abc/etc/pk/installed/ui.cfg
+/mnt/abc/etc/pk/installed/counter.cfg
+```
+
+On another computer, insert the disk and type `install` (OpenOS). Two
+kinds of disk:
+
+| | `pk pack /mnt/abc counter` | `pk pack --installer /mnt/abc counter` |
+|---|---|---|
+| `install` does | OpenOS copies the disk as it is | OpenOS runs pk from the disk |
+| pk needed there | no | no |
+| newer installed versions | overwritten | kept |
+
+pk itself is installed only if it is packed too:
+`pk pack --installer /mnt/abc pk counter`.
+
+By default `pack` takes the packages from this computer, so they must
+be installed; `--ref` or `--from` take them from GitHub or a folder.
+
+The installer is a `.install` file on the disk: OpenOS `install` runs
+it instead of copying (read in OpenOS 1.8.9,
+`lib/core/install_basics.lua`). It starts `.pk/pk.lua` from the disk
+with `install --from=<disk>`.
+
+## What is installed
+
+`/etc/pk/installed/<name>.cfg` per package: version, description,
+depends, the files it wrote, and `auto = true` if it came only as a
+dependency (`pk list` shows `(auto)`). One file per package, so that
+copying a packed disk adds entries without overwriting others.
 
 Installed files: `pk.lua` to `/usr/bin/pk.lua`, `man/pk` to
 `/usr/man/pk`.
