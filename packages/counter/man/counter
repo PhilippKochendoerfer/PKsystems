@@ -1,0 +1,14 @@
+NAME
+  counter - a click counter, the smallest example for the pk ui library
+
+SYNOPSIS
+  counter
+
+DESCRIPTION
+  Shows a card with a title, a number and three buttons: -1, +1 and
+  Reset. Click a button to change the number. Press any key to quit.
+
+  The colours come from the theme: see /etc/pk/theme.cfg. For example
+  { use = { "light" } } gives the light colours.
+
+  The source, /usr/bin/counter.lua, shows how a pk ui program is built.

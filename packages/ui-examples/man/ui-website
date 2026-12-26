@@ -1,0 +1,17 @@
+NAME
+  ui-website - a small website or app made with the pk ui library
+
+SYNOPSIS
+  ui-website [light]
+
+DESCRIPTION
+  A header with navigation (Home, Products, About), a big title,
+  feature cards, big numbers, a product list with a cart, an about
+  page and a footer.
+
+  Click the buttons; press any key to quit. The colours come from the
+  theme (/etc/pk/theme.cfg); with light, the program uses the light
+  colours for this run only. The source is /usr/bin/ui-website.lua.
+
+SEE ALSO
+  ui-website, ui-defaults, ui-buttons, ui-bigtext, counter
