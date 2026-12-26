@@ -1,0 +1,35 @@
+NAME
+  pk - install PKsystems packages
+
+SYNOPSIS
+  pk install [--ref=REF] [--from=FOLDER] PACKAGE...
+  pk list
+
+DESCRIPTION
+  install
+    Installs each PACKAGE: its dependencies that are missing first,
+    then its files, as its package.cfg lists them. A PACKAGE named here
+    is installed again even if it is installed already. An installed
+    dependency of another version than asked for only gives a warning.
+
+    --ref=REF      a branch or tag on GitHub; default main
+    --from=FOLDER  a local folder with one folder per package instead
+                   of GitHub, e.g. a copy of the repository's packages/
+
+  list
+    Shows the installed packages and their versions.
+
+  What is installed is kept in /etc/pk/installed.cfg. After installing
+  a library, type reboot: libraries stay loaded until then.
+
+  Installing needs an internet card, except with --from.
+
+EXAMPLES
+  pk install ui-examples
+    Installs ui-examples and, first, ui.
+
+  pk install --ref=ui-v0.1.0 ui
+    Installs ui as tagged ui-v0.1.0.
+
+  pk install --from=/mnt/abc/packages counter
+    Installs counter from a disk.
