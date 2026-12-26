@@ -106,8 +106,10 @@ It contains one Lua table, readable with OpenOS's `serialization` library.
 - Programs are installed to `/usr/bin/` under short names,
   e.g. `desktop`. The package manager command is `pk`.
 - OpenOS's own `/lib` and `/bin` are never touched.
-- In the repository all packages sit side by side; whether a file is a
-  library or a program follows from its install path in `files`.
+- In the repository every package is a folder `packages/<name>/`, and
+  nothing else lives under `packages/`. All packages sit side by side;
+  whether a file is a library or a program follows from its install
+  path in `files`.
 
 ## D20 Smooth with default settings
 2026-12-26. PKsystems must run smoothly with OpenComputers' default
@@ -124,3 +126,52 @@ a running surface and tell it directly.
 Why: native programs in windows are a core feature (D9), so the adapter
 must be reliable anyway. One path is simpler, and ui apps start from the
 shell like any program.
+
+## D22 Themes
+2026-12-26. The ui decides how elements look through a theme; apps
+describe only what an element is (e.g. a button with `variant = "danger"`).
+- The theme belongs to the ui and works without any surface installed.
+- Layers, highest first:
+  1. options on an element (`border = "round"`)
+  2. the app's own theme, given when the app starts
+  3. `/etc/pk/theme.user.cfg`: the user's changes, never touched by
+     the package manager
+  4. ~~`/etc/pk/theme.cfg`: installed by a theme package~~
+     superseded by D24
+  5. the default theme built into the ui
+  Each layer changes only the values it names.
+- A theme has named colours, defaults per element kind and variants.
+  Text and background colour are inherited by an element's children.
+- No selectors as in CSS.
+- Users set themes only for all apps (layers 3 and 4); there are no
+  user settings per app. Developers make themes; an app that must look
+  different brings its own (layer 2).
+Why: all apps look the same and change together, a user's changes
+survive updates, and an app can still deliberately look different.
+Element states: #27.
+
+## D23 Where documentation lives
+2026-12-26.
+- Each package documents itself: `packages/<name>/README.md`, with
+  images and detailed reference in `packages/<name>/docs/`. It changes
+  in the same commit as the code and shares the package's version.
+- Every program comes with a manual page: a plain text file in
+  `packages/<name>/man/`, installed to `/usr/man/<program>` and read in
+  game with OpenOS's `man <program>`. Libraries may have one.
+- `docs/` holds what concerns more than one package: decisions,
+  OpenComputers knowledge and guides that combine several packages.
+Why: documentation next to its code goes out of date less often,
+GitHub shows a folder's README on its own, and manual pages make help
+available in game, as OpenOS does for its own programs.
+
+## D24 Several themes at once
+2026-12-27. Changes layer 4 of D22.
+- Theme packages install their theme to `/usr/share/pk/themes/<name>.cfg`.
+  Installing a theme does not switch it on.
+- `/etc/pk/theme.cfg` lists the themes in use, in order, e.g.
+  `{ use = { "dark", "big-buttons" } }`; later ones change earlier ones.
+- The default theme of the ui is a file in the same format:
+  `/usr/lib/pk/ui/themes/default.cfg`.
+Why: themes can be combined (a base theme plus additions), theme
+packages never overwrite each other, and switching a theme means
+editing one line.

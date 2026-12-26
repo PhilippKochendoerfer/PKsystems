@@ -1,0 +1,16 @@
+NAME
+  ui-buttons - the button sizes and the edge of the pk ui library
+
+SYNOPSIS
+  ui-buttons [light]
+
+DESCRIPTION
+  The button sizes compact, normal and large, with and without edge,
+  each next to a card, so buttons and cards can be told apart.
+
+  Click the buttons; press any key to quit. The colours come from the
+  theme (/etc/pk/theme.cfg); with light, the program uses the light
+  colours for this run only. The source is /usr/bin/ui-buttons.lua.
+
+SEE ALSO
+  ui-website, ui-defaults, ui-buttons, ui-bigtext, counter

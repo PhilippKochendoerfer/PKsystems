@@ -1,0 +1,17 @@
+NAME
+  ui-defaults - the pk ui library with nothing but its defaults
+
+SYNOPSIS
+  ui-defaults [light]
+
+DESCRIPTION
+  Buttons in every variant (default, primary, danger, neutral), the
+  button sizes, cards and muted text, all as the default theme makes
+  them.
+
+  Click the buttons; press any key to quit. The colours come from the
+  theme (/etc/pk/theme.cfg); with light, the program uses the light
+  colours for this run only. The source is /usr/bin/ui-defaults.lua.
+
+SEE ALSO
+  ui-website, ui-defaults, ui-buttons, ui-bigtext, counter

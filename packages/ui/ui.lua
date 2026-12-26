@@ -1,0 +1,122 @@
+-- pk.ui: build GUIs from a description instead of drawing commands.
+--
+-- Prototype step 6g: describe -> measure -> place -> draw, react to clicks
+-- on buttons and redraw only what changed. Draws on the screen like any
+-- OpenOS program (D21).
+--
+-- This file is what apps load with require("pk.ui"). The rest:
+--   element.lua     the base of every element      (pk.ui.element)
+--   theme.lua       how elements look (D22)        (pk.ui.theme)
+--   shape.lua       filled areas with round corners (pk.ui.shape)
+--   font.lua        big text from a pixel font     (pk.ui.font)
+--   font16.lua      hand drawn glyphs for huge, giant (pk.ui.font16)
+--   layout/*.lua    elements that arrange others   (pk.ui.layout.<name>)
+--   elements/*.lua  elements that show something   (pk.ui.elements.<name>)
+
+local component = require("component")
+local event = require("event")
+local term = require("term")
+local E = require("pk.ui.element")
+local Theme = require("pk.ui.theme")
+
+local ui = {}
+
+ui.spacer = require("pk.ui.layout.spacer").new
+ui.text   = require("pk.ui.elements.text").new
+ui.button = require("pk.ui.elements.button").new
+ui.column = require("pk.ui.layout.column").new
+ui.row    = require("pk.ui.layout.row").new
+ui.screen = require("pk.ui.layout.screen").new
+
+---------------------------------------------------------------- redraw
+-- First clear all old places, then draw all new ones, so clearing never
+-- wipes out something that was just drawn. Returns how many drawing
+-- elements were redrawn and how many there are.
+
+local function drawChanges(gpu, old, new)
+  local toClear, toDraw = {}, {}
+  E.compare(old, new, toClear, toDraw)
+  for _, el in ipairs(toClear) do E.clear(gpu, el) end
+  local redrawn = 0
+  for _, el in ipairs(toDraw) do
+    el:draw(gpu)
+    redrawn = redrawn + el:countDrawing()
+  end
+  return redrawn, new:countDrawing()
+end
+
+---------------------------------------------------------------- run
+-- Ask the app for its description, then measure and place it. The
+-- outermost element is always a screen that fills the whole area; if the
+-- app gives something else, it is wrapped in a default screen. The
+-- screen starts with the default colours; everything inherits from there.
+
+local function build(view, w, h, theme)
+  local root = view()
+  if root.kind ~= "screen" then root = ui.screen { root } end
+  root:measure(theme, true)
+  root:place(1, 1, w, h, E.FG, E.BG)
+  return root
+end
+
+-- First frame: clear the screen and draw everything.
+
+local function drawAll(gpu, root, w, h)
+  gpu.setBackground(root.bgUsed)
+  gpu.fill(1, 1, w, h, " ")
+  root:draw(gpu)
+end
+
+-- Development aid: the bottom right corner shows how many elements the
+-- last click redrew.
+
+local function showDebug(gpu, w, h, redrawn, total)
+  local s = string.format(" redrawn %d of %d ", redrawn, total)
+  gpu.setForeground(0x000000)
+  gpu.setBackground(0xFFCC00)
+  gpu.set(math.max(1, w - #s + 1), h, s)
+end
+
+-- Draw, then wait for events: a click on a button calls its function and
+-- redraws what changed; any key quits.
+--   options.theme  the app's own theme (layer 2 in D22); only the
+--                  values it names change
+--   options.debug  true: show how much each click redraws (development)
+-- Options belong to this run only: the library itself stays loaded and is
+-- shared by all programs until reboot.
+
+function ui.run(view, options)
+  options = options or {}
+  local gpu = component.gpu
+  local w, h = gpu.getResolution()
+  local oldFG, oldBG = gpu.getForeground(), gpu.getBackground()
+
+  local ok, err = pcall(function()
+    local theme = Theme.load(options.theme)     -- read once, at start
+    local root = build(view, w, h, theme)
+    drawAll(gpu, root, w, h)
+    while true do
+      local name, _, x, y = event.pull()
+      if name == "touch" then
+        -- precise mode (tier 3) can deliver fractions: round down
+        local hit = root:find(math.floor(x), math.floor(y))
+        if hit and hit.onClick then
+          hit.onClick()
+          local new = build(view, w, h, theme)
+          local redrawn, total = drawChanges(gpu, root, new)
+          root = new
+          if options.debug then showDebug(gpu, w, h, redrawn, total) end
+        end
+      elseif name == "key_down" then
+        break
+      end
+    end
+  end)
+
+  gpu.setForeground(oldFG)
+  gpu.setBackground(oldBG)
+  term.clear()
+  if not ok then error(err, 0) end
+end
+
+return ui
