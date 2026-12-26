@@ -143,6 +143,9 @@ describe only what an element is (e.g. a button with `variant = "danger"`).
 - A theme has named colours, defaults per element kind and variants.
   Text and background colour are inherited by an element's children.
 - No selectors as in CSS.
+- Users set themes only for all apps (layers 3 and 4); there are no
+  user settings per app. Developers make themes; an app that must look
+  different brings its own (layer 2).
 Why: all apps look the same and change together, a user's changes
 survive updates, and an app can still deliberately look different.
 Element states: #27.
