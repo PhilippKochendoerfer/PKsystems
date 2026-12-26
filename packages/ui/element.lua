@@ -1,0 +1,115 @@
+-- pk.ui.element: the base of every element, and what all parts share.
+--
+-- Every kind of element is a prototype: a table with its own functions
+-- (measure, place, draw, ...). Elements find these functions through
+-- their metatable. Prototypes inherit from each other:
+--
+--   element                 defaults for everything        (this file)
+--    ├─ text                                               (elements/)
+--    ├─ button                                             (elements/)
+--    ├─ spacer                                             (layout/)
+--    └─ container           abstract: children, layout     (layout/)
+--        ├─ column                                         (layout/)
+--        │   └─ screen                                     (layout/)
+--        └─ row                                            (layout/)
+
+local M = {}
+
+-- Colours until there is a theme.
+M.FG, M.BG = 0xFFFFFF, 0x000000
+M.BUTTON_FG, M.BUTTON_BG = 0xFFFFFF, 0x33AA55
+
+---------------------------------------------------------------- prototypes
+-- extend(parent) makes a new prototype that inherits from parent: what it
+-- does not define itself is looked up in parent.
+
+function M.extend(parent)
+  local proto = setmetatable({}, {__index = parent})
+  proto.__index = proto
+  return proto
+end
+
+---------------------------------------------------------------- compare helpers
+
+-- Remember that old must be cleared and new drawn.
+function M.redraw(old, new, toClear, toDraw)
+  if old then toClear[#toClear + 1] = old end
+  toDraw[#toDraw + 1] = new
+end
+
+-- Walk the old and the new description side by side. The same place in
+-- the tree means "the same element". A different kind of element there
+-- is always redrawn; otherwise the new element decides.
+function M.compare(old, new, toClear, toDraw)
+  if not old or old.kind ~= new.kind then
+    return M.redraw(old, new, toClear, toDraw)
+  end
+  new:compare(old, toClear, toDraw)
+end
+
+function M.sameRect(a, b)
+  return a.x == b.x and a.y == b.y and a.w == b.w and a.h == b.h
+end
+
+---------------------------------------------------------------- options
+
+function M.paddingOf(p)
+  if type(p) == "number" then return p, p end
+  if type(p) == "table" then return p[1] or 0, p[2] or p[1] or 0 end
+  return 0, 0
+end
+
+-- level: where error() points to, so the message names the app's line
+function M.growOf(g, level)
+  if g == nil then return 0 end
+  if type(g) ~= "number" or g < 0 then
+    error("grow must be a number >= 0, got " .. tostring(g), level)
+  end
+  return g
+end
+
+---------------------------------------------------------------- element
+-- Defaults for every element. A new kind of element only defines what is
+-- different.
+
+local element = {kind = "element", grow = 0}
+element.__index = element
+M.element = element
+
+-- pass 1, from the inside out: how much space do I need?
+function element:measure()
+  self.needW, self.needH = 0, 0
+end
+
+-- pass 2, from the outside in: this is my rectangle.
+function element:place(x, y, w, h)
+  self.x, self.y = x, y
+  self.w, self.h = math.max(0, w), math.max(0, h)
+end
+
+-- Draw myself into my rectangle, nothing outside it.
+function element:draw(gpu)
+end
+
+-- Is what I draw myself the same as in the old version?
+function element:sameOwn(old)
+  return M.sameRect(self, old)
+end
+
+-- Compare with the old version at the same place: redraw if my own part
+-- changed.
+function element:compare(old, toClear, toDraw)
+  if not self:sameOwn(old) then M.redraw(old, self, toClear, toDraw) end
+end
+
+-- The element under the mouse that reacts to clicks, or nil.
+function element:find(x, y)
+  return nil
+end
+
+-- How many elements draw something (for the debug display).
+function element:countDrawing()
+  return 1
+end
+
+return M

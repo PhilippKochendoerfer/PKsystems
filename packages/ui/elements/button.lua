@@ -1,0 +1,52 @@
+-- pk.ui.elements.button: a coloured block with its label in the middle.
+--   ui.button(label, onClick, options)
+--   options.padding  space around the label, like for containers;
+--                    default {0, 1}. {1, 2} gives a 3 rows tall button,
+--                    easy to hit on touch screens.
+--   options.color    background colour, default green
+--   options.grow     a share of the free space, see text
+
+local unicode = require("unicode")
+local E = require("pk.ui.element")
+
+local button = E.extend(E.element)
+button.kind = "button"
+
+function button:measure()
+  self.needW = unicode.len(self.label) + 2 * self.padH
+  self.needH = 1 + 2 * self.padV
+end
+
+function button:draw(gpu)
+  if self.w <= 0 or self.h <= 0 then return end
+  gpu.setForeground(E.BUTTON_FG)
+  gpu.setBackground(self.color)
+  gpu.fill(self.x, self.y, self.w, self.h, " ")
+  local label = unicode.sub(self.label, 1, self.w)
+  local lx = self.x + math.floor((self.w - unicode.len(label)) / 2)
+  local ly = self.y + math.floor((self.h - 1) / 2)
+  gpu.set(lx, ly, label)
+end
+
+function button:sameOwn(old)
+  return E.sameRect(self, old) and self.label == old.label
+     and self.color == old.color
+end
+
+-- The whole rectangle reacts to clicks.
+function button:find(x, y)
+  if x >= self.x and x < self.x + self.w and y >= self.y and y < self.y + self.h then
+    return self
+  end
+end
+
+local function new(label, onClick, options)
+  options = options or {}
+  local el = {label = tostring(label), onClick = onClick}
+  el.padV, el.padH = E.paddingOf(options.padding or {0, 1})
+  el.color = options.color or E.BUTTON_BG
+  el.grow = E.growOf(options.grow, 3)
+  return setmetatable(el, button)
+end
+
+return {proto = button, new = new}

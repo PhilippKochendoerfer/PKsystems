@@ -4,7 +4,6 @@
 -- Press any key to quit.
 
 local ui = require("pk.ui")
-ui.debug = true   -- development only: show how much each click redraws
 
 local clicks = 0
 
@@ -49,4 +48,4 @@ local function view()
   }
 end
 
-ui.run(view)
+ui.run(view, {debug = true})   -- debug: show how much each click redraws
