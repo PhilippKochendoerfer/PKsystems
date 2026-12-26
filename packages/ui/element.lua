@@ -13,12 +13,12 @@
 --        │   └─ screen                                     (layout/)
 --        └─ row                                            (layout/)
 
+local Theme = require("pk.ui.theme")
+
 local M = {}
 
--- Colours until there is a theme. FG and BG are what the screen starts
--- with; everything else inherits from there.
+-- Fallback colours behind the screen, if the theme gives none.
 M.FG, M.BG = 0xFFFFFF, 0x000000
-M.BUTTON_FG, M.BUTTON_BG = 0xFFFFFF, 0x33AA55
 
 -- Clear an element's place with what is behind it.
 function M.clear(gpu, el)
@@ -81,12 +81,40 @@ end
 -- Defaults for every element. A new kind of element only defines what is
 -- different.
 
-local element = {kind = "element", grow = 0}
+local element = {kind = "element", grow = 0, opts = {}}
 element.__index = element
 M.element = element
 
+-- Look up what the theme says for my kind (and my variant). Called at
+-- the start of measure, so every value is known before any size is
+-- worked out.
+--   self.opts   what the app gave (layer 1)
+--   self.style  what the theme says for me (layers 2 to 5)
+function element:resolve(theme)
+  local style = theme[self.kind] or {}
+  if style.variants then
+    local name = self.opts.variant or "default"
+    local variant = style.variants[name]
+    if not variant then
+      error("unknown variant for " .. self.kind .. ": " .. tostring(name), 0)
+    end
+    style = Theme.merge(style, variant)
+  end
+  self.style = style
+  self.fg = Theme.color(theme, self:get("fg"))
+  self.bg = Theme.color(theme, self:get("bg"))
+end
+
+-- One value: the element's own option wins, otherwise the theme's.
+function element:get(name)
+  local v = self.opts[name]
+  if v == nil then v = self.style[name] end
+  return v
+end
+
 -- pass 1, from the inside out: how much space do I need?
-function element:measure()
+function element:measure(theme)
+  self:resolve(theme)
   self.needW, self.needH = 0, 0
 end
 

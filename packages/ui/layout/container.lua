@@ -6,16 +6,19 @@
 --   ui.column { padding = {1, 2}, gap = 1, border = "round", title = "Hi",
 --     ui.text("a"), ui.text("b") }
 --
---   gap      space between children (row: default 1, column: default 0)
---   padding  space inside the border: a number for all sides, or
+--   gap      space between children; default from the theme
+--            (row: 1, column: 0)
+--   padding  space inside the border; default from the theme (0).
+--            A number for all sides, or
 --            {vertical, horizontal}, because a cell is about twice as tall
 --            as it is wide
 --   border   "single", "double", "thick", "round" or "block";
---            takes one cell per side
+--            takes one cell per side; default from the theme (none)
 --   title    text in the top border (needs a border)
---   fg       text and border colour; default: inherited from the parent
+--   fg       text and border colour, a number or a colour name of the
+--            theme; default: theme, otherwise inherited from the parent
 --   bg       background colour, fills the whole rectangle; default:
---            inherited (nothing is filled)
+--            theme, otherwise inherited (nothing is filled)
 --   align    how children lie across the direction of the container
 --            (column: left/right, row: top/bottom):
 --            "start" (default), "center", "end" or "stretch" (as wide or
@@ -54,11 +57,20 @@ function container:insets()
   return b + self.padV, b + self.padH     -- top/bottom, left/right
 end
 
--- Containers ask their children first.
-function container:measure()
+-- Options that can come from the theme are looked up here; then the
+-- container asks its children first.
+function container:measure(theme)
+  self:resolve(theme)
+  self.gap = self:get("gap") or 0
+  self.padV, self.padH = E.paddingOf(self:get("padding"))
+  self.border = self:get("border")
+  if self.border ~= nil and not BORDERS[self.border] then
+    error("unknown border style: " .. tostring(self.border), 0)
+  end
+
   local w, h = 0, 0
   for i, child in ipairs(self.children) do
-    child:measure()
+    child:measure(theme)
     local gap = i > 1 and self.gap or 0
     if self.vertical then
       w = math.max(w, child.needW)                     -- widest child
@@ -207,18 +219,16 @@ function container:countDrawing()
 end
 
 -- Make a new container of kind proto (column, row, screen) from the
--- table the app gave.
-local function new(proto, t, defaultGap)
-  local el = {children = {}}
+-- table the app gave. Options that can come from the theme (gap,
+-- padding, border, fg, bg) are looked up in measure; the rest belongs to
+-- the app alone.
+local function new(proto, t)
+  local el = {children = {}, opts = t}
   for i, child in ipairs(t) do el.children[i] = child end
-  el.gap = t.gap or defaultGap
-  el.padV, el.padH = E.paddingOf(t.padding)
   if t.border ~= nil and not BORDERS[t.border] then
     error("unknown border style: " .. tostring(t.border), 3)
   end
-  el.border = t.border
   el.title = t.title and tostring(t.title)
-  el.fg, el.bg = t.fg, t.bg
   if t.align ~= nil and not ALIGN[t.align] then
     error("unknown align: " .. tostring(t.align), 3)
   end

@@ -1,5 +1,5 @@
 -- counter: a click counter, the first test app for pk.ui.
--- Prototype step 6b: a header across the whole width, the counter in the
+-- Prototype step 6c: a header across the whole width, the counter in the
 -- middle, the border samples at the bottom, all on a blue background.
 -- Click +1 ... +1000 or Reset; Colour switches the counter's look, Fill
 -- lets it share all free space with a log of the last clicks.
@@ -64,11 +64,11 @@ local function counterBox()
   add(ui.button("+100", logged("+100", function() clicks = clicks + 100 end), {padding = {0, 4}}))
   add(ui.button("+1000", logged("+1000", function() clicks = clicks + 1000 end), {padding = {0, 4}}))
   add(ui.button("Reset", logged("Reset", function() clicks = 0 end),
-                {padding = {0, 4}, color = 0xCC3333}))
+                {padding = {0, 4}, variant = "danger"}))
   add(ui.button("Colour", function() colour = colour % #COLOURS + 1 end,
-                {padding = {0, 4}, color = 0x777777}))
+                {padding = {0, 4}, variant = "neutral"}))
   add(ui.button(fill and "Center" or "Fill", function() fill = not fill end,
-                {padding = {0, 4}, color = 0x777777}))
+                {padding = {0, 4}, variant = "neutral"}))
   return ui.column(box)
 end
 

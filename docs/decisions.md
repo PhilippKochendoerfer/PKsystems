@@ -136,7 +136,8 @@ describe only what an element is (e.g. a button with `variant = "danger"`).
   2. the app's own theme, given when the app starts
   3. `/etc/pk/theme.user.cfg`: the user's changes, never touched by
      the package manager
-  4. `/etc/pk/theme.cfg`: installed by a theme package
+  4. ~~`/etc/pk/theme.cfg`: installed by a theme package~~
+     superseded by D24
   5. the default theme built into the ui
   Each layer changes only the values it names.
 - A theme has named colours, defaults per element kind and variants.
@@ -159,3 +160,15 @@ Element states: #27.
 Why: documentation next to its code goes out of date less often,
 GitHub shows a folder's README on its own, and manual pages make help
 available in game, as OpenOS does for its own programs.
+
+## D24 Several themes at once
+2026-12-27. Changes layer 4 of D22.
+- Theme packages install their theme to `/usr/share/pk/themes/<name>.cfg`.
+  Installing a theme does not switch it on.
+- `/etc/pk/theme.cfg` lists the themes in use, in order, e.g.
+  `{ use = { "dark", "big-buttons" } }`; later ones change earlier ones.
+- The default theme of the ui is a file in the same format:
+  `/usr/lib/pk/ui/themes/default.cfg`.
+Why: themes can be combined (a base theme plus additions), theme
+packages never overwrite each other, and switching a theme means
+editing one line.

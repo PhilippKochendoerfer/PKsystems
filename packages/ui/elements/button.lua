@@ -1,11 +1,14 @@
 -- pk.ui.elements.button: a coloured block with its label in the middle.
 --   ui.button(label, onClick, options)
+--   options.variant  how it looks, from the theme: "default", "primary",
+--                    "danger", "neutral"
 --   options.padding  space around the label, like for containers;
---                    default {0, 1}. {1, 2} gives a 3 rows tall button,
---                    easy to hit on touch screens.
---   options.color    background colour, default green
---   options.fg       label colour, default white (not inherited: the
---                    button has its own background)
+--                    default from the theme ({0, 1}). {1, 2} gives a 3 rows
+--                    tall button, easy to hit on touch screens.
+--   options.bg       background colour (number or colour name); default
+--                    from the variant
+--   options.fg       label colour; default from the variant (not
+--                    inherited: the button has its own background)
 --   options.grow     a share of the free space, see text
 
 local unicode = require("unicode")
@@ -14,7 +17,9 @@ local E = require("pk.ui.element")
 local button = E.extend(E.element)
 button.kind = "button"
 
-function button:measure()
+function button:measure(theme)
+  self:resolve(theme)
+  self.padV, self.padH = E.paddingOf(self:get("padding"))
   self.needW = unicode.len(self.label) + 2 * self.padH
   self.needH = 1 + 2 * self.padV
 end
@@ -44,12 +49,12 @@ end
 
 local function new(label, onClick, options)
   options = options or {}
-  local el = {label = tostring(label), onClick = onClick}
-  el.padV, el.padH = E.paddingOf(options.padding or {0, 1})
-  el.bg = options.color or E.BUTTON_BG
-  el.fg = options.fg or E.BUTTON_FG
-  el.grow = E.growOf(options.grow, 3)
-  return setmetatable(el, button)
+  return setmetatable({
+    label = tostring(label),
+    onClick = onClick,
+    opts = options,
+    grow = E.growOf(options.grow, 3),
+  }, button)
 end
 
 return {proto = button, new = new}

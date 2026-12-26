@@ -1,6 +1,7 @@
 -- pk.ui.elements.text: one line of text.
 --   ui.text(s, options)
---   options.fg    text colour; default: inherited from the parent
+--   options.fg    text colour, a number or a colour name of the theme;
+--                 default: inherited from the parent
 --   options.bg    background colour; default: inherited. If set, the
 --                 whole rectangle of the text is filled with it.
 --   options.grow  a share of the free space in the direction of the
@@ -12,7 +13,8 @@ local E = require("pk.ui.element")
 local text = E.extend(E.element)
 text.kind = "text"
 
-function text:measure()
+function text:measure(theme)
+  self:resolve(theme)
   self.needW, self.needH = unicode.len(self.text), 1
 end
 
@@ -33,8 +35,7 @@ local function new(s, options)
   options = options or {}
   return setmetatable({
     text = tostring(s),
-    fg = options.fg,
-    bg = options.bg,
+    opts = options,
     grow = E.growOf(options.grow, 3),
   }, text)
 end
