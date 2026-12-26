@@ -1,0 +1,217 @@
+-- pk.ui.font: big text from a pixel font.
+--
+-- OC has one font with one cell size, so bigger text is drawn from
+-- pixels: braille characters give 2x4 dots per cell, which look like
+-- solid square pixels in OC (seen in Ocelot); half blocks ▀▄█ give 1x2.
+--
+-- The font: every glyph is 5 pixels wide and 8 tall. Capitals and digits
+-- use rows 1 to 7, row 7 is the baseline, row 8 is for descenders
+-- (g, j, p, q, y, comma). One pixel of space follows every glyph.
+--
+-- Sizes (cells per character, rows):
+--   large   braille, the font as it is       3 cells,  2 rows
+--   huge    braille, every pixel doubled     6 cells,  4 rows
+--   giant   half blocks, every pixel doubled 12 cells, 8 rows
+-- Doubled pixels stay square on purpose: smoothing them was tried and
+-- did not look better (tested in Ocelot). Rounder big text would need a
+-- bigger, hand drawn font.
+
+local unicode = require("unicode")
+
+local M = {}
+
+M.SIZES = {
+  large = {mode = "braille", scale = 1},
+  huge  = {mode = "braille", scale = 2},
+  giant = {mode = "half",    scale = 2},
+}
+
+local W, H = 5, 8              -- glyph size in pixels
+local GAP = 1                  -- pixels between glyphs
+
+-- Rows from the top, "X" = pixel; rows left out at the end are empty.
+M.GLYPHS = {
+  [" "] = "",
+  ["!"] = "..X.. ..X.. ..X.. ..X.. ..X.. ..... ..X..",
+  ["\""] = ".X.X. .X.X. .X.X.",
+  ["#"] = ".X.X. .X.X. XXXXX .X.X. XXXXX .X.X. .X.X.",
+  ["$"] = "..X.. .XXXX X.X.. .XXX. ..X.X XXXX. ..X..",
+  ["%"] = "XX... XX..X ...X. ..X.. .X... X..XX ...XX",
+  ["&"] = ".XX.. X..X. X.X.. .X... X.X.X X..X. .XX.X",
+  ["'"] = "..X.. ..X.. ..X..",
+  ["("] = "...X. ..X.. .X... .X... .X... ..X.. ...X.",
+  [")"] = ".X... ..X.. ...X. ...X. ...X. ..X.. .X...",
+  ["*"] = "..... ..X.. X.X.X .XXX. X.X.X ..X..",
+  ["+"] = "..... ..X.. ..X.. XXXXX ..X.. ..X..",
+  [","] = "..... ..... ..... ..... ..... .XX.. ..X.. .X...",
+  ["-"] = "..... ..... ..... XXXXX",
+  ["."] = "..... ..... ..... ..... ..... .XX.. .XX..",
+  ["/"] = "....X ....X ...X. ..X.. .X... X.... X....",
+  ["0"] = ".XXX. X...X X..XX X.X.X XX..X X...X .XXX.",
+  ["1"] = "..X.. .XX.. ..X.. ..X.. ..X.. ..X.. .XXX.",
+  ["2"] = ".XXX. X...X ....X ...X. ..X.. .X... XXXXX",
+  ["3"] = "XXXXX ...X. ..X.. ...X. ....X X...X .XXX.",
+  ["4"] = "...X. ..XX. .X.X. X..X. XXXXX ...X. ...X.",
+  ["5"] = "XXXXX X.... XXXX. ....X ....X X...X .XXX.",
+  ["6"] = "..XX. .X... X.... XXXX. X...X X...X .XXX.",
+  ["7"] = "XXXXX ....X ...X. ..X.. .X... .X... .X...",
+  ["8"] = ".XXX. X...X X...X .XXX. X...X X...X .XXX.",
+  ["9"] = ".XXX. X...X X...X .XXXX ....X ...X. .XX..",
+  [":"] = "..... .XX.. .XX.. ..... .XX.. .XX..",
+  [";"] = "..... .XX.. .XX.. ..... .XX.. .XX.. ..X.. .X...",
+  ["<"] = "...X. ..X.. .X... X.... .X... ..X.. ...X.",
+  ["="] = "..... ..... XXXXX ..... XXXXX",
+  [">"] = ".X... ..X.. ...X. ....X ...X. ..X.. .X...",
+  ["?"] = ".XXX. X...X ....X ...X. ..X.. ..... ..X..",
+  ["@"] = ".XXX. X...X ....X .XX.X X.X.X X.X.X .XXX.",
+  ["A"] = ".XXX. X...X X...X XXXXX X...X X...X X...X",
+  ["B"] = "XXXX. X...X X...X XXXX. X...X X...X XXXX.",
+  ["C"] = ".XXX. X...X X.... X.... X.... X...X .XXX.",
+  ["D"] = "XXX.. X..X. X...X X...X X...X X..X. XXX..",
+  ["E"] = "XXXXX X.... X.... XXXX. X.... X.... XXXXX",
+  ["F"] = "XXXXX X.... X.... XXXX. X.... X.... X....",
+  ["G"] = ".XXX. X...X X.... X.XXX X...X X...X .XXXX",
+  ["H"] = "X...X X...X X...X XXXXX X...X X...X X...X",
+  ["I"] = ".XXX. ..X.. ..X.. ..X.. ..X.. ..X.. .XXX.",
+  ["J"] = "..XXX ...X. ...X. ...X. ...X. X..X. .XX..",
+  ["K"] = "X...X X..X. X.X.. XX... X.X.. X..X. X...X",
+  ["L"] = "X.... X.... X.... X.... X.... X.... XXXXX",
+  ["M"] = "X...X XX.XX X.X.X X.X.X X...X X...X X...X",
+  ["N"] = "X...X X...X XX..X X.X.X X..XX X...X X...X",
+  ["O"] = ".XXX. X...X X...X X...X X...X X...X .XXX.",
+  ["P"] = "XXXX. X...X X...X XXXX. X.... X.... X....",
+  ["Q"] = ".XXX. X...X X...X X...X X.X.X X..X. .XX.X",
+  ["R"] = "XXXX. X...X X...X XXXX. X.X.. X..X. X...X",
+  ["S"] = ".XXXX X.... X.... .XXX. ....X ....X XXXX.",
+  ["T"] = "XXXXX ..X.. ..X.. ..X.. ..X.. ..X.. ..X..",
+  ["U"] = "X...X X...X X...X X...X X...X X...X .XXX.",
+  ["V"] = "X...X X...X X...X X...X X...X .X.X. ..X..",
+  ["W"] = "X...X X...X X...X X.X.X X.X.X X.X.X .X.X.",
+  ["X"] = "X...X X...X .X.X. ..X.. .X.X. X...X X...X",
+  ["Y"] = "X...X X...X .X.X. ..X.. ..X.. ..X.. ..X..",
+  ["Z"] = "XXXXX ....X ...X. ..X.. .X... X.... XXXXX",
+  ["["] = ".XXX. .X... .X... .X... .X... .X... .XXX.",
+  ["\\"] = "X.... X.... .X... ..X.. ...X. ....X ....X",
+  ["]"] = ".XXX. ...X. ...X. ...X. ...X. ...X. .XXX.",
+  ["^"] = "..X.. .X.X. X...X",
+  ["_"] = "..... ..... ..... ..... ..... ..... ..... XXXXX",
+  ["`"] = ".X... ..X..",
+  ["a"] = "..... ..... .XXX. ....X .XXXX X...X .XXXX",
+  ["b"] = "X.... X.... XXXX. X...X X...X X...X XXXX.",
+  ["c"] = "..... ..... .XXX. X.... X.... X...X .XXX.",
+  ["d"] = "....X ....X .XXXX X...X X...X X...X .XXXX",
+  ["e"] = "..... ..... .XXX. X...X XXXXX X.... .XXX.",
+  ["f"] = "..XX. .X..X .X... XXX.. .X... .X... .X...",
+  ["g"] = "..... ..... .XXXX X...X X...X .XXXX ....X .XXX.",
+  ["h"] = "X.... X.... X.XX. XX..X X...X X...X X...X",
+  ["i"] = "..X.. ..... .XX.. ..X.. ..X.. ..X.. .XXX.",
+  ["j"] = "...X. ..... ..XX. ...X. ...X. ...X. X..X. .XX..",
+  ["k"] = "X.... X.... X..X. X.X.. XX... X.X.. X..X.",
+  ["l"] = ".XX.. ..X.. ..X.. ..X.. ..X.. ..X.. .XXX.",
+  ["m"] = "..... ..... XX.X. X.X.X X.X.X X.X.X X.X.X",
+  ["n"] = "..... ..... X.XX. XX..X X...X X...X X...X",
+  ["o"] = "..... ..... .XXX. X...X X...X X...X .XXX.",
+  ["p"] = "..... ..... XXXX. X...X X...X XXXX. X.... X....",
+  ["q"] = "..... ..... .XXXX X...X X...X .XXXX ....X ....X",
+  ["r"] = "..... ..... X.XX. XX..X X.... X.... X....",
+  ["s"] = "..... ..... .XXXX X.... .XXX. ....X XXXX.",
+  ["t"] = ".X... .X... XXX.. .X... .X... .X..X ..XX.",
+  ["u"] = "..... ..... X...X X...X X...X X..XX .XX.X",
+  ["v"] = "..... ..... X...X X...X X...X .X.X. ..X..",
+  ["w"] = "..... ..... X...X X...X X.X.X X.X.X .X.X.",
+  ["x"] = "..... ..... X...X .X.X. ..X.. .X.X. X...X",
+  ["y"] = "..... ..... X...X X...X X...X .XXXX ....X .XXX.",
+  ["z"] = "..... ..... XXXXX ...X. ..X.. .X... XXXXX",
+  ["{"] = "...X. ..X.. ..X.. .X... ..X.. ..X.. ...X.",
+  ["|"] = "..X.. ..X.. ..X.. ..X.. ..X.. ..X.. ..X..",
+  ["}"] = ".X... ..X.. ..X.. ...X. ..X.. ..X.. .X...",
+  ["~"] = "..... ..... .X... X.X.X ...X.",
+  ["Ä"] = "X...X ..... .XXX. X...X XXXXX X...X X...X",
+  ["Ö"] = "X...X ..... .XXX. X...X X...X X...X .XXX.",
+  ["Ü"] = "X...X ..... X...X X...X X...X X...X .XXX.",
+  ["ä"] = ".X.X. ..... .XXX. ....X .XXXX X...X .XXXX",
+  ["ö"] = ".X.X. ..... .XXX. X...X X...X X...X .XXX.",
+  ["ü"] = ".X.X. ..... X...X X...X X...X X..XX .XX.X",
+  ["ß"] = ".XXX. X...X X..X. X.X.. X..X. X...X X.XX. X....",
+  ["°"] = ".XX.. X..X. .XX..",
+}
+local UNKNOWN = "?"
+
+-- The text as a pixel bitmap: bm[y][x] = true (1-based), and its size.
+local function bitmap(s)
+  local n = unicode.len(s)
+  local bw = n * (W + GAP)
+  local bm = {}
+  for y = 1, H do bm[y] = {} end
+  for i = 1, n do
+    local glyph = M.GLYPHS[unicode.sub(s, i, i)] or M.GLYPHS[UNKNOWN]
+    local x0, y = (i - 1) * (W + GAP), 0
+    for row in glyph:gmatch("%S+") do
+      y = y + 1
+      for x = 1, W do
+        if row:sub(x, x) == "X" then bm[y][x0 + x] = true end
+      end
+    end
+  end
+  return bm, bw, H
+end
+
+-- Every pixel becomes 2x2.
+local function double(bm, bw, bh)
+  local out = {}
+  for y = 1, 2 * bh do out[y] = {} end
+  for y = 1, bh do
+    for x in pairs(bm[y]) do
+      out[2 * y - 1][2 * x - 1], out[2 * y - 1][2 * x] = true, true
+      out[2 * y][2 * x - 1], out[2 * y][2 * x] = true, true
+    end
+  end
+  return out, 2 * bw, 2 * bh
+end
+
+-- bit of the dot in column c (0..1), row r (0..3) of a braille character
+local BIT = {[0] = {[0] = 0x01, 0x02, 0x04, 0x40}, [1] = {[0] = 0x08, 0x10, 0x20, 0x80}}
+
+local function braille(bm, bw, bh)
+  local rows = {}
+  for cy = 0, math.ceil(bh / 4) - 1 do
+    local parts = {}
+    for cx = 0, math.ceil(bw / 2) - 1 do
+      local bits = 0
+      for c = 0, 1 do
+        for r = 0, 3 do
+          local row = bm[cy * 4 + r + 1]
+          if row and row[cx * 2 + c + 1] then bits = bits + BIT[c][r] end
+        end
+      end
+      parts[#parts + 1] = bits == 0 and " " or unicode.char(0x2800 + bits)
+    end
+    rows[#rows + 1] = table.concat(parts)
+  end
+  return rows
+end
+
+local HALF = {[0] = " ", "▀", "▄", "█"}       -- 1 = top, 2 = bottom
+
+local function half(bm, bw, bh)
+  local rows = {}
+  for cy = 0, math.ceil(bh / 2) - 1 do
+    local top, bottom = bm[cy * 2 + 1] or {}, bm[cy * 2 + 2] or {}
+    local parts = {}
+    for x = 1, bw do
+      parts[x] = HALF[(top[x] and 1 or 0) + (bottom[x] and 2 or 0)]
+    end
+    rows[#rows + 1] = table.concat(parts)
+  end
+  return rows
+end
+
+-- The text s in size (a name of SIZES) as one string per cell row.
+function M.render(s, size)
+  local sz = M.SIZES[size]
+  local bm, bw, bh = bitmap(s)
+  if sz.scale == 2 then bm, bw, bh = double(bm, bw, bh) end
+  return (sz.mode == "braille" and braille or half)(bm, bw, bh)
+end
+
+return M
