@@ -145,3 +145,17 @@ describe only what an element is (e.g. a button with `variant = "danger"`).
 Why: all apps look the same and change together, a user's changes
 survive updates, and an app can still deliberately look different.
 Element states: #27.
+
+## D23 Where documentation lives
+2026-12-26.
+- Each package documents itself: `packages/<name>/README.md`, with
+  images and detailed reference in `packages/<name>/docs/`. It changes
+  in the same commit as the code and shares the package's version.
+- Every program comes with a manual page: a plain text file in
+  `packages/<name>/man/`, installed to `/usr/man/<program>` and read in
+  game with OpenOS's `man <program>`. Libraries may have one.
+- `docs/` holds what concerns more than one package: decisions,
+  OpenComputers knowledge and guides that combine several packages.
+Why: documentation next to its code goes out of date less often,
+GitHub shows a folder's README on its own, and manual pages make help
+available in game, as OpenOS does for its own programs.
