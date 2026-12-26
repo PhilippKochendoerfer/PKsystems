@@ -1,7 +1,8 @@
 -- pk.ui: build GUIs from a description instead of drawing commands.
 --
--- Prototype step 2: describe -> measure -> place -> draw, then react to
--- clicks on buttons and redraw everything. Draws directly on the screen.
+-- Prototype step 3: describe -> measure -> place -> draw, then react to
+-- clicks on buttons and redraw only what changed. Draws on the screen
+-- like any OpenOS program (D21).
 
 local component = require("component")
 local event = require("event")
@@ -124,22 +125,97 @@ local function findButton(el, x, y)
   end
 end
 
----------------------------------------------------------------- run
--- One frame: ask the app for its description, measure, place, and draw
--- the whole screen. Returns the description with all rectangles.
+---------------------------------------------------------------- compare
+-- Only text and buttons draw something; containers just arrange.
+-- This collects them, keyed by their place in the tree ("1.2.1" =
+-- first child, its second child, its first child), so the same key in
+-- the old and the new description means "the same element".
 
-local function frame(gpu, view, w, h)
-  gpu.setBackground(BG)
-  gpu.fill(1, 1, w, h, " ")
+local function leaves(el, key, out)
+  out = out or {}
+  if el.children then
+    for i, child in ipairs(el.children) do
+      leaves(child, key .. "." .. i, out)
+    end
+  else
+    out[key] = el
+  end
+  return out
+end
+
+local function content(el)
+  return el.kind .. ":" .. (el.text or el.label or "")
+end
+
+local function same(a, b)
+  return content(a) == content(b)
+    and a.x == b.x and a.y == b.y and a.w == b.w and a.h == b.h
+end
+
+local function clear(gpu, el)
+  if el.w > 0 and el.h > 0 then
+    gpu.setBackground(BG)
+    gpu.fill(el.x, el.y, el.w, el.h, " ")
+  end
+end
+
+---------------------------------------------------------------- run
+-- Ask the app for its description, then measure and place it.
+
+local function build(view, w, h)
   local root = view()
   measure(root)
   place(root, 1, 1, w, h)
-  draw(gpu, root)
   return root
 end
 
+-- First frame: clear the screen and draw everything.
+
+local function drawAll(gpu, root, w, h)
+  gpu.setBackground(BG)
+  gpu.fill(1, 1, w, h, " ")
+  draw(gpu, root)
+end
+
+-- Later frames: compare with the previous description and draw only
+-- what changed. First clear all old places, then draw all new ones, so
+-- clearing never wipes out something that was just drawn.
+-- Returns how many elements were redrawn and how many there are.
+
+local function drawChanges(gpu, old, new)
+  local before, after = leaves(old, "1"), leaves(new, "1")
+  local changed, total = {}, 0
+  for key, el in pairs(after) do
+    total = total + 1
+    if not before[key] or not same(before[key], el) then
+      changed[#changed + 1] = el
+    end
+  end
+  for key, el in pairs(before) do
+    if not after[key] or not same(el, after[key]) then
+      clear(gpu, el)
+    end
+  end
+  for _, el in ipairs(changed) do
+    draw(gpu, el)
+  end
+  return #changed, total
+end
+
+-- Development aid: with ui.debug = true, the bottom right corner shows
+-- how many elements the last click redrew.
+
+ui.debug = false
+
+local function showDebug(gpu, w, h, redrawn, total)
+  local text = string.format(" redrawn %d of %d ", redrawn, total)
+  gpu.setForeground(0x000000)
+  gpu.setBackground(0xFFCC00)
+  gpu.set(math.max(1, w - #text + 1), h, text)
+end
+
 -- Draw, then wait for events: a click on a button calls its function and
--- draws a new frame; any key quits.
+-- redraws what changed; any key quits.
 
 function ui.run(view)
   local gpu = component.gpu
@@ -147,7 +223,8 @@ function ui.run(view)
   local oldFG, oldBG = gpu.getForeground(), gpu.getBackground()
 
   local ok, err = pcall(function()
-    local root = frame(gpu, view, w, h)
+    local root = build(view, w, h)
+    drawAll(gpu, root, w, h)
     while true do
       local name, _, x, y = event.pull()
       if name == "touch" then
@@ -155,7 +232,10 @@ function ui.run(view)
         local hit = findButton(root, math.floor(x), math.floor(y))
         if hit and hit.onClick then
           hit.onClick()
-          root = frame(gpu, view, w, h)
+          local new = build(view, w, h)
+          local redrawn, total = drawChanges(gpu, root, new)
+          root = new
+          if ui.debug then showDebug(gpu, w, h, redrawn, total) end
         end
       elseif name == "key_down" then
         break

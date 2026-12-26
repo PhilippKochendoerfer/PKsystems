@@ -1,7 +1,8 @@
 -- counter: a click counter, the first test app for pk.ui.
--- Prototype step 2: click +1 or Reset. Press any key to quit.
+-- Prototype step 3: click +1 or Reset. Press any key to quit.
 
 local ui = require("pk.ui")
+ui.debug = true   -- development only: show how much each click redraws
 
 local clicks = 0
 
