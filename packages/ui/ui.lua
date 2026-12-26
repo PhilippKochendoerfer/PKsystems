@@ -1,7 +1,7 @@
 -- pk.ui: build GUIs from a description instead of drawing commands.
 --
--- Prototype step 1: describe -> measure -> place -> draw, once.
--- No clicks and no redraw yet. Draws directly on the screen.
+-- Prototype step 2: describe -> measure -> place -> draw, then react to
+-- clicks on buttons and redraw everything. Draws directly on the screen.
 
 local component = require("component")
 local event = require("event")
@@ -107,9 +107,39 @@ local function draw(gpu, el)
   end
 end
 
+---------------------------------------------------------------- click
+-- Every element knows its rectangle after place(), so finding the
+-- button under the mouse is just: whose rectangle contains (x, y)?
+
+local function findButton(el, x, y)
+  if el.kind == "button" then
+    if x >= el.x and x < el.x + el.w and y >= el.y and y < el.y + el.h then
+      return el
+    end
+  elseif el.children then
+    for _, child in ipairs(el.children) do
+      local hit = findButton(child, x, y)
+      if hit then return hit end
+    end
+  end
+end
+
 ---------------------------------------------------------------- run
--- Step 1: build the description once, measure, place, draw,
--- then wait for any key and clean up.
+-- One frame: ask the app for its description, measure, place, and draw
+-- the whole screen. Returns the description with all rectangles.
+
+local function frame(gpu, view, w, h)
+  gpu.setBackground(BG)
+  gpu.fill(1, 1, w, h, " ")
+  local root = view()
+  measure(root)
+  place(root, 1, 1, w, h)
+  draw(gpu, root)
+  return root
+end
+
+-- Draw, then wait for events: a click on a button calls its function and
+-- draws a new frame; any key quits.
 
 function ui.run(view)
   local gpu = component.gpu
@@ -117,15 +147,20 @@ function ui.run(view)
   local oldFG, oldBG = gpu.getForeground(), gpu.getBackground()
 
   local ok, err = pcall(function()
-    gpu.setBackground(BG)
-    gpu.fill(1, 1, w, h, " ")
-
-    local root = view()
-    measure(root)
-    place(root, 1, 1, w, h)
-    draw(gpu, root)
-
-    event.pull("key_down")
+    local root = frame(gpu, view, w, h)
+    while true do
+      local name, _, x, y = event.pull()
+      if name == "touch" then
+        -- precise mode (tier 3) can deliver fractions: round down
+        local hit = findButton(root, math.floor(x), math.floor(y))
+        if hit and hit.onClick then
+          hit.onClick()
+          root = frame(gpu, view, w, h)
+        end
+      elseif name == "key_down" then
+        break
+      end
+    end
   end)
 
   gpu.setForeground(oldFG)
