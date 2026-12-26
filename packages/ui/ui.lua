@@ -1,9 +1,9 @@
 -- pk.ui: build GUIs from a description instead of drawing commands.
 --
--- Prototype step 4: describe -> measure -> place -> draw, react to clicks
--- on buttons and redraw only what changed. Containers have a box model:
--- border, padding and gap. Draws on the screen like any OpenOS program
--- (D21).
+-- Prototype step 5: describe -> measure -> place -> draw, react to clicks
+-- on buttons and redraw only what changed. Containers have a box model
+-- (border, padding, gap), align their children and share free space with
+-- children that grow. Draws on the screen like any OpenOS program (D21).
 
 local component = require("component")
 local event = require("event")
@@ -43,11 +43,29 @@ local BORDERS = {
 --   border   "single", "double", "thick", "round" or "block";
 --            takes one cell per side
 --   title    text in the top border (needs a border)
+--   align    how children lie across the direction of the container
+--            (column: left/right, row: top/bottom):
+--            "start" (default), "center", "end" or "stretch" (as wide or
+--            as tall as the container)
+--
+-- Every element can take
+--   grow     a share of the free space in the direction of its container.
+--            Two children with grow = 1 get half of it each.
+
+local ALIGN = {start = true, center = true, ["end"] = true, stretch = true}
 
 local function paddingOf(p)
   if type(p) == "number" then return p, p end
   if type(p) == "table" then return p[1] or 0, p[2] or p[1] or 0 end
   return 0, 0
+end
+
+local function growOf(g, level)
+  if g == nil then return 0 end
+  if type(g) ~= "number" or g < 0 then
+    error("grow must be a number >= 0, got " .. tostring(g), level)
+  end
+  return g
 end
 
 local function container(kind, t, defaultGap)
@@ -60,6 +78,11 @@ local function container(kind, t, defaultGap)
   end
   el.border = t.border
   el.title = t.title and tostring(t.title)
+  if t.align ~= nil and not ALIGN[t.align] then
+    error("unknown align: " .. tostring(t.align), 3)
+  end
+  el.align = t.align or "start"
+  el.grow = growOf(t.grow, 4)
   return el
 end
 
@@ -71,8 +94,24 @@ function ui.row(t)
   return container("row", t, 1)
 end
 
-function ui.text(text)
-  return {kind = "text", text = tostring(text)}
+-- The outermost element of an app: always fills the whole screen and lays
+-- out its children like a column. Only needed to set something for the
+-- whole app; otherwise ui.run wraps the app's element in a default screen.
+--   title    the app's name (later shown by a window manager)
+function ui.screen(t)
+  return container("screen", t, 0)
+end
+
+--   options.grow  see above
+function ui.text(text, options)
+  options = options or {}
+  return {kind = "text", text = tostring(text), grow = growOf(options.grow, 3)}
+end
+
+-- Empty space that takes the free space, e.g. to push a button to the
+-- right end of a row.
+function ui.spacer(grow)
+  return {kind = "spacer", grow = growOf(grow or 1, 3)}
 end
 
 -- A button is a coloured block with its label in the middle.
@@ -80,11 +119,13 @@ end
 --                    default {0, 1}. {1, 2} gives a 3 rows tall button,
 --                    easy to hit on touch screens.
 --   options.color    background colour, default green
+--   options.grow     see above
 function ui.button(label, onClick, options)
   options = options or {}
   local el = {kind = "button", label = tostring(label), onClick = onClick}
   el.padV, el.padH = paddingOf(options.padding or {0, 1})
   el.color = options.color or BUTTON_BG
+  el.grow = growOf(options.grow, 3)
   return el
 end
 
@@ -98,18 +139,28 @@ end
 -- From the inside out: every element works out how much space it needs
 -- (el.needW x el.needH). Containers ask their children first.
 
-local function measure(el)
+-- A screen lays out its children like a column.
+local function isVertical(el)
+  return el.kind == "column" or el.kind == "screen"
+end
+
+local function measure(el, isRoot)
+  if el.kind == "screen" and not isRoot then
+    error("ui.screen must be the outermost element", 0)
+  end
   if el.kind == "text" then
     el.needW, el.needH = unicode.len(el.text), 1
   elseif el.kind == "button" then
     el.needW = unicode.len(el.label) + 2 * el.padH
     el.needH = 1 + 2 * el.padV
+  elseif el.kind == "spacer" then
+    el.needW, el.needH = 0, 0
   else
     local w, h = 0, 0
     for i, child in ipairs(el.children) do
       measure(child)
       local gap = i > 1 and el.gap or 0
-      if el.kind == "column" then
+      if isVertical(el) then
         w = math.max(w, child.needW)                     -- widest child
         h = h + gap + child.needH                        -- heights add up
       else
@@ -126,29 +177,76 @@ local function measure(el)
 end
 
 ---------------------------------------------------------------- pass 2: place
--- From the outside in: every container gives each child its rectangle
--- (el.x, el.y, el.w, el.h). If there is not enough space, the rectangle
--- is smaller than needed and drawing cuts the rest off.
+-- From the outside in: every container decides the rectangle of each
+-- child (el.x, el.y, el.w, el.h) and the child places its own children
+-- inside it.
+--
+-- "main" is the direction a container lays out in (column: down,
+-- row: right), "cross" the other one.
+--   main:  every child gets what it needs; the free space that is left
+--          goes to the children with grow, shared by their grow values.
+--   cross: align decides: as much as needed at the start, center or end,
+--          or the whole width/height (stretch).
+-- If there is not enough space, rectangles get smaller than needed and
+-- drawing cuts the rest off.
 
 local function place(el, x, y, w, h)
   el.x, el.y = x, y
-  el.w = math.max(0, math.min(el.needW, w))
-  el.h = math.max(0, math.min(el.needH, h))
+  el.w, el.h = math.max(0, w), math.max(0, h)
   if not el.children then return end
 
   -- the content area: inside border and padding
   local iv, ih = insets(el)
   local cx, cy = x + ih, y + iv
-  local right, bottom = x + el.w - ih, y + el.h - iv    -- first cell outside
+  local cw, ch = math.max(0, el.w - 2 * ih), math.max(0, el.h - 2 * iv)
+  local vertical = isVertical(el)
+  local mainSize  = vertical and ch or cw
+  local crossSize = vertical and cw or ch
 
-  for _, child in ipairs(el.children) do
-    if el.kind == "column" then
-      place(child, cx, cy, right - cx, bottom - cy)      -- below the previous one
-      cy = cy + child.needH + el.gap
-    else
-      place(child, cx, cy, right - cx, bottom - cy)      -- right of the previous one
-      cx = cx + child.needW + el.gap
+  -- free space in the main direction and how it is shared
+  local used, totalGrow = 0, 0
+  for i, child in ipairs(el.children) do
+    used = used + (vertical and child.needH or child.needW)
+    if i > 1 then used = used + el.gap end
+    totalGrow = totalGrow + (child.grow or 0)
+  end
+  local free = math.max(0, mainSize - used)
+  local given, lastGrower = 0, nil
+  local extra = {}
+  for i, child in ipairs(el.children) do
+    if (child.grow or 0) > 0 then
+      extra[i] = math.floor(free * child.grow / totalGrow)
+      given = given + extra[i]
+      lastGrower = i
     end
+  end
+  if lastGrower then                                     -- rounding rest
+    extra[lastGrower] = extra[lastGrower] + free - given
+  end
+
+  local pos = vertical and cy or cx                      -- main position
+  local mainEnd = pos + mainSize                         -- first cell outside
+  for i, child in ipairs(el.children) do
+    -- main direction: what it needs plus its share, cut at the end
+    local m = (vertical and child.needH or child.needW) + (extra[i] or 0)
+    m = math.max(0, math.min(m, mainEnd - pos))
+    -- cross direction: align
+    local need = vertical and child.needW or child.needH
+    local c = math.min(need, crossSize)
+    local offset = 0
+    if el.align == "stretch" then
+      c = crossSize
+    elseif el.align == "center" then
+      offset = math.floor((crossSize - c) / 2)
+    elseif el.align == "end" then
+      offset = crossSize - c
+    end
+    if vertical then
+      place(child, cx + offset, pos, c, m)
+    else
+      place(child, pos, cy + offset, m, c)
+    end
+    pos = pos + m + el.gap
   end
 end
 
@@ -192,7 +290,7 @@ local function draw(gpu, el)
     local lx = el.x + math.floor((el.w - unicode.len(label)) / 2)
     local ly = el.y + math.floor((el.h - 1) / 2)
     gpu.set(lx, ly, label)
-  else
+  elseif el.children then                                -- spacers draw nothing
     if el.border then drawBorder(gpu, el) end
     for _, child in ipairs(el.children) do
       draw(gpu, child)
@@ -237,6 +335,7 @@ local function sameOwn(a, b)
 end
 
 local function countDrawing(el)
+  if el.kind == "spacer" then return 0 end
   if not el.children then return 1 end
   local n = el.border and 1 or 0
   for _, child in ipairs(el.children) do n = n + countDrawing(child) end
@@ -296,11 +395,14 @@ local function drawChanges(gpu, old, new)
 end
 
 ---------------------------------------------------------------- run
--- Ask the app for its description, then measure and place it.
+-- Ask the app for its description, then measure and place it. The
+-- outermost element is always a screen that fills the whole area; if the
+-- app gives something else, it is wrapped in a default screen.
 
 local function build(view, w, h)
   local root = view()
-  measure(root)
+  if root.kind ~= "screen" then root = ui.screen { root } end
+  measure(root, true)
   place(root, 1, 1, w, h)
   return root
 end
