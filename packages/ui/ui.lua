@@ -1,12 +1,13 @@
 -- pk.ui: build GUIs from a description instead of drawing commands.
 --
--- Prototype step 6c: describe -> measure -> place -> draw, react to clicks
+-- Prototype step 6d: describe -> measure -> place -> draw, react to clicks
 -- on buttons and redraw only what changed. Draws on the screen like any
 -- OpenOS program (D21).
 --
 -- This file is what apps load with require("pk.ui"). The rest:
 --   element.lua     the base of every element      (pk.ui.element)
 --   theme.lua       how elements look (D22)        (pk.ui.theme)
+--   shape.lua       filled areas with round corners (pk.ui.shape)
 --   layout/*.lua    elements that arrange others   (pk.ui.layout.<name>)
 --   elements/*.lua  elements that show something   (pk.ui.elements.<name>)
 

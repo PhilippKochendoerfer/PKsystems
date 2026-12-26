@@ -12,8 +12,15 @@
 --            A number for all sides, or
 --            {vertical, horizontal}, because a cell is about twice as tall
 --            as it is wide
---   border   "single", "double", "thick", "round" or "block";
---            takes one cell per side; default from the theme (none)
+--   border   lines: "single", "double", "thick", "round";
+--            half blocks: "full" (thick), "half" (thin);
+--            takes one cell per side; default from the theme (none).
+--            Lines suit containers without bg; half blocks lie flush
+--            against a filled area.
+--   radius   round corners: "small", "medium", "large", "full" or a
+--            number (see shape.lua). With a half block border its corners
+--            get round; without a border, a filled container (bg) gets
+--            round corners. Line borders ignore it ("round" is round).
 --   title    text in the top border (needs a border)
 --   fg       text and border colour, a number or a colour name of the
 --            theme; default: theme, otherwise inherited from the parent
@@ -27,22 +34,32 @@
 
 local unicode = require("unicode")
 local E = require("pk.ui.element")
+local shape = require("pk.ui.shape")
 
 local element, extend = E.element, E.extend
 
--- Border styles: corners top-left, top-right, bottom-left, bottom-right,
--- then the top line, the vertical line and optionally the bottom line
--- (default: same as the top line).
--- block uses half blocks at top and bottom: a cell is about twice as tall
--- as it is wide, so a half block is as thick as a full block at the side.
--- outer = true: the empty half of those cells lies outside the container,
--- so it gets the colour behind the container, not the container's own.
+-- Border styles: corners (tl, tr, bl, br), lines (top, bottom, left,
+-- right). round: braille corners used when the container has a radius.
+-- outer = true: the empty part of the border cells lies outside the
+-- container, so it gets the colour behind the container.
+-- full and half use half blocks at top and bottom: a cell is about twice
+-- as tall as it is wide, so a half block is as thick as a full block at
+-- the side (full) or twice as thick as a half block at the side (half).
 local BORDERS = {
-  single = {"┌", "┐", "└", "┘", "─", "│"},
-  double = {"╔", "╗", "╚", "╝", "═", "║"},
-  thick  = {"┏", "┓", "┗", "┛", "━", "┃"},
-  round  = {"╭", "╮", "╰", "╯", "─", "│"},
-  block  = {"▄", "▄", "▀", "▀", "▄", "█", "▀", outer = true},
+  single = {tl = "┌", tr = "┐", bl = "└", br = "┘",
+            top = "─", bottom = "─", left = "│", right = "│"},
+  double = {tl = "╔", tr = "╗", bl = "╚", br = "╝",
+            top = "═", bottom = "═", left = "║", right = "║"},
+  thick  = {tl = "┏", tr = "┓", bl = "┗", br = "┛",
+            top = "━", bottom = "━", left = "┃", right = "┃"},
+  round  = {tl = "╭", tr = "╮", bl = "╰", br = "╯",
+            top = "─", bottom = "─", left = "│", right = "│"},
+  full   = {tl = "▄", tr = "▄", bl = "▀", br = "▀",
+            top = "▄", bottom = "▀", left = "█", right = "█", outer = true,
+            round = {tl = "⣠", tr = "⣄", bl = "⠙", br = "⠋"}},
+  half   = {tl = "▗", tr = "▖", bl = "▝", br = "▘",
+            top = "▄", bottom = "▀", left = "▐", right = "▌", outer = true,
+            round = {tl = "⢀", tr = "⡀", bl = "⠈", br = "⠁"}},
 }
 
 local ALIGN = {start = true, center = true, ["end"] = true, stretch = true}
@@ -67,6 +84,7 @@ function container:measure(theme)
   if self.border ~= nil and not BORDERS[self.border] then
     error("unknown border style: " .. tostring(self.border), 0)
   end
+  self.radius = shape.radiusOf(self:get("radius"))
 
   local w, h = 0, 0
   for i, child in ipairs(self.children) do
@@ -154,16 +172,16 @@ end
 
 function container:drawBorder(gpu)
   local s = BORDERS[self.border]
+  local c = (self.radius and s.round) or s               -- corners
   local w, h = self.w, self.h
   if w < 2 or h < 2 then return end
   gpu.setForeground(self.fgUsed)
   gpu.setBackground(s.outer and self.behind or self.bgUsed)
-  gpu.set(self.x, self.y, s[1] .. string.rep(s[5], w - 2) .. s[2])
-  gpu.set(self.x, self.y + h - 1, s[3] .. string.rep(s[7] or s[5], w - 2) .. s[4])
+  gpu.set(self.x, self.y, c.tl .. string.rep(s.top, w - 2) .. c.tr)
+  gpu.set(self.x, self.y + h - 1, c.bl .. string.rep(s.bottom, w - 2) .. c.br)
   if h > 2 then
-    local side = string.rep(s[6], h - 2)
-    gpu.set(self.x, self.y + 1, side, true)              -- true: vertical
-    gpu.set(self.x + w - 1, self.y + 1, side, true)
+    gpu.set(self.x, self.y + 1, string.rep(s.left, h - 2), true)  -- vertical
+    gpu.set(self.x + w - 1, self.y + 1, string.rep(s.right, h - 2), true)
   end
   if self.title and w > 4 then
     gpu.set(self.x + 1, self.y, unicode.sub(" " .. self.title .. " ", 1, w - 2))
@@ -171,9 +189,10 @@ function container:drawBorder(gpu)
 end
 
 function container:draw(gpu)
-  if self.bg and self.w > 0 and self.h > 0 then
-    gpu.setBackground(self.bgUsed)
-    gpu.fill(self.x, self.y, self.w, self.h, " ")
+  if self.bg then
+    -- without a border the area itself may have round corners
+    local r = not self.border and self.radius or nil
+    shape.fill(gpu, self.x, self.y, self.w, self.h, r, self.bgUsed, self.behind)
   end
   if self.border then self:drawBorder(gpu) end
   for _, child in ipairs(self.children) do
@@ -184,12 +203,11 @@ end
 function container:sameOwn(old)
   return E.sameRect(self, old) and self.border == old.border
      and self.title == old.title and self.bg == old.bg
-     and self:sameColors(old)
+     and self.radius == old.radius and self:sameColors(old)
 end
 
 -- A container with a border or a background draws something itself.
--- If its own part
--- changed, it is cleared and drawn again together with all its children,
+-- If its own part changed, it is cleared and drawn again together with all its children,
 -- because clearing its rectangle also wipes its children. Otherwise the
 -- container stays and only its children are compared.
 function container:compare(old, toClear, toDraw)
@@ -220,8 +238,8 @@ end
 
 -- Make a new container of kind proto (column, row, screen) from the
 -- table the app gave. Options that can come from the theme (gap,
--- padding, border, fg, bg) are looked up in measure; the rest belongs to
--- the app alone.
+-- padding, border, radius, fg, bg) are looked up in measure; the rest
+-- belongs to the app alone.
 local function new(proto, t)
   local el = {children = {}, opts = t}
   for i, child in ipairs(t) do el.children[i] = child end
