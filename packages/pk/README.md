@@ -134,9 +134,21 @@ needed. Packages installed in the same or a newer version are not
 picked to begin with. The same happens with
 `pk install --from=/mnt/abc`; `--yes` installs without the menu.
 
+What is on the disk already:
+
+| On the disk | `pack` |
+|---|---|
+| nothing | packs |
+| only an earlier pack | asks, then adds: packages of the same name are replaced (their old files removed), others stay; an installer on it is renewed |
+| other files | refuses, as OpenOS `install` would copy them too; `--clean` erases the disk first, after asking (`[y/N]`), and only whole disks, not folders |
+
+An earlier pack is recognised by `etc/pk/installed/`: every file must
+be listed there, or be `.install` or `.pk/pk.lua`. `--yes` adds without
+asking.
+
 If the target is a whole disk, `pack` labels it: by default the first
 package other than pk and its version (`counter 0.1.0`, or `counter +2`
-for more), with `--label=<text>` as given; at most 16 characters.
+for more, counting all packages named on the disk), with `--label=<text>` as given; at most 16 characters.
 OpenOS `install` shows the label when it asks, and `install <label>`
 picks that disk (read in OpenOS 1.8.9, `lib/core/install_basics.lua`).
 

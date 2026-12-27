@@ -4,7 +4,7 @@
 --   pk update [--yes] [<package>...]
 --   pk uninstall [--deps] [--force] [--yes] <package>...
 --   pk search [--ref=...] [--from=...] [<text>]
---   pk pack [--installer] [--label=...] [--github] [--ref=...] [--from=...] <target> <package>[@<version>]...
+--   pk pack [--installer] [--label=...] [--clean] [--yes] [--github] [--ref=...] [--from=...] <target> <package>[@<version>]...
 --   pk list
 --   pk check [--on|--off|--quiet]
 --
@@ -39,6 +39,8 @@
 --            --installer also puts pk on the disk as installer, so that
 --            `install` runs pk (version checks, no overwriting of newer
 --            versions). pk itself is installed only if it is packed too.
+--            A disk with an earlier pack is added to (after asking); a
+--            disk with other files is refused; --clean erases it first.
 -- list       shows the installed packages and their versions, and newer
 --            ones known from the last time GitHub was asked.
 --
@@ -731,12 +733,81 @@ local pk = assert(loadfile(install.from .. ".pk/pk.lua"))
 pk("install", "--from=" .. install.from)
 ]]
 
+-- Files and folders below root, as paths starting with "/"; folders
+-- deepest first.
+local function scan(root, rel, files, dirs)
+  for entry in fs.list(fs.concat(root, rel)) do
+    local path = rel .. "/" .. (entry:gsub("/$", ""))
+    if entry:sub(-1) == "/" then
+      scan(root, path, files, dirs)
+      dirs[#dirs + 1] = path
+    else
+      files[#files + 1] = path
+    end
+  end
+  return files, dirs
+end
+
+local function bare(p) return (p:gsub("^/+", ""):gsub("/+$", "")) end
+
+local function askNo(question)
+  io.write(question .. " [y/N] ")
+  return (io.read() or ""):match("^%s*[Yy]") ~= nil
+end
+
 local function pack(target, specs, source, options)
   local root = shell.resolve(target)
   if not fs.isDirectory(root) then
     io.stderr:write(target .. ": not a folder\n")
     return 1
   end
+  local proxy, mount = fs.get(root)
+  local wholeDisk = proxy and mount and bare(mount) == bare(root) and bare(root) ~= ""
+
+  -- What is on the disk already: an earlier pack (records, their files,
+  -- the installer) or other files.
+  local files, dirs = scan(root, "", {}, {})
+  local disk = loadRecords(root)
+  if options.clean then
+    if not wholeDisk then
+      io.stderr:write("--clean only erases whole disks, not a folder like " .. root .. "\n")
+      return 1
+    end
+    if #files > 0 then
+      if not askNo("Erase all " .. #files .. " files on " .. root .. "?") then
+        io.write("Cancelled.\n")
+        return 0
+      end
+      for _, f in ipairs(files) do fs.remove(fs.concat(root, f)) end
+      for _, d in ipairs(dirs) do fs.remove(fs.concat(root, d)) end
+      files, disk = {}, {}
+    end
+  elseif #files > 0 then
+    local known = {["/.install"] = true, ["/.pk/pk.lua"] = true}
+    for name, record in pairs(disk) do
+      known[RECORDS .. name .. ".cfg"] = true
+      for _, f in ipairs(record.files or {}) do known[f] = true end
+    end
+    local other = {}
+    for _, f in ipairs(files) do
+      if not known[f] then other[#other + 1] = f end
+    end
+    if #other > 0 then
+      io.stderr:write(root .. " holds other files, e.g. " .. other[1]
+        .. (#other > 1 and (" and " .. (#other - 1) .. " more") or "")
+        .. ". OpenOS install would copy them too. Use --clean to erase the disk first.\n")
+      return 1
+    end
+    local list = {}
+    for _, name in ipairs(sortedKeys(disk)) do
+      list[#list + 1] = name .. " " .. tostring(disk[name].version)
+    end
+    if not options.yes and not askYes(root .. " holds " .. table.concat(list, ", ") .. ". Add to it?") then
+      io.write("Cancelled.\n")
+      return 0
+    end
+  end
+
   io.write("from " .. source.label .. " to " .. root .. "\n")
   local order, seen = {}, {}
   local named = {}
@@ -747,26 +818,51 @@ local function pack(target, specs, source, options)
     end
   end
   for _, cfg in ipairs(order) do
-    io.write(cfg.name .. " " .. tostring(cfg.version) .. (named[cfg.name] and "" or " (dependency)") .. "\n")
-    if not copy(cfg, source, root, not named[cfg.name]) then return 1 end
+    local old = disk[cfg.name]
+    io.write(cfg.name .. " " .. (old and (old.version .. " -> ") or "") .. tostring(cfg.version)
+             .. (named[cfg.name] and "" or " (dependency)") .. "\n")
+    -- named once, stays named on this disk
+    local auto = not named[cfg.name] and not (old and not old.auto)
+    if not copy(cfg, source, root, auto) then return 1 end
+    if old then
+      local now = {}
+      for _, t in pairs(cfg.files or {}) do now[t] = true end
+      for _, t in ipairs(old.files or {}) do
+        if not now[t] then fs.remove(fs.concat(root, t)) end
+      end
+    end
   end
-  -- the label of the disk, if target is a whole disk and not a folder
-  local proxy, mount = fs.get(root)
-  local function bare(p) return (p:gsub("^/+", ""):gsub("/+$", "")) end
-  if proxy and mount and bare(mount) == bare(root) and bare(root) ~= "" and proxy.setLabel then
+  disk = loadRecords(root)
+
+  -- the label, from all packages named on the disk, those of this
+  -- pack first; only on a whole disk, not a folder
+  if wholeDisk and proxy.setLabel then
     local label = options.label
     if type(label) ~= "string" then
-      local shown = {}
-      for _, spec in ipairs(specs) do
-        if spec.name ~= "pk" or #specs == 1 then shown[#shown + 1] = spec.name end
+      local shown, has = {}, {}
+      local function add(name)
+        if not has[name] and disk[name] and not disk[name].auto then
+          has[name] = true
+          shown[#shown + 1] = name
+        end
       end
-      label = #shown == 1 and (shown[1] .. " " .. tostring(seen[shown[1]].version))
+      for _, spec in ipairs(specs) do add(spec.name) end
+      for _, name in ipairs(sortedKeys(disk)) do add(name) end
+      if #shown > 1 then
+        for i, name in ipairs(shown) do
+          if name == "pk" then table.remove(shown, i) break end
+        end
+      end
+      label = #shown == 1 and (shown[1] .. " " .. tostring(disk[shown[1]].version))
               or (shown[1] .. " +" .. (#shown - 1))
     end
     label = label:sub(1, 16)
     if pcall(proxy.setLabel, label) then io.write("label: " .. label .. "\n") end
   end
-  if options.installer then
+
+  -- the installer: if asked for, and renewed if the disk has one, so
+  -- that no old pk stays on it
+  if options.installer or fs.exists(fs.concat(root, ".install")) then
     local self = os.getenv("_")
     if not (self and self:match("pk%.lua$")) then self = "/usr/bin/pk.lua" end
     local code = readFile(self)
@@ -909,7 +1005,7 @@ Usage:
   pk update [--yes] [<package>...]
   pk uninstall [--deps] [--force] [--yes] <package>...
   pk search [--ref=...] [--from=...] [<text>]
-  pk pack [--installer] [--label=...] [--github] [--ref=...] [--from=...] <target> <package>[@<version>]...
+  pk pack [--installer] [--label=...] [--clean] [--yes] [--github] [--ref=...] [--from=...] <target> <package>[@<version>]...
   pk list
   pk check [--on|--off|--quiet]
 ]]
