@@ -74,8 +74,8 @@ DESCRIPTION
 
     --installer  also put pk on the disk as installer: install then
                  lets pk install the packages, without overwriting
-                 newer versions. pk itself is installed only if pk is
-                 one of the PACKAGEs. If the computer has a newer pk
+                 newer versions. pk itself is offered in the menu, but
+                 picked to begin with only if pk is one of the PACKAGEs. If the computer has a newer pk
                  installed, that one does the installing.
     If TARGET holds an earlier pack, pk asks and adds to it: packages
     of the same name are replaced, others stay; an installer on it is

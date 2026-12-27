@@ -871,7 +871,7 @@ local function pack(target, specs, source, options)
     else
       local shown, has = {}, {}
       local function add(name)
-        if not has[name] and disk[name] and not disk[name].auto then
+        if not has[name] and disk[name] and not disk[name].auto and not disk[name].offered then
           has[name] = true
           shown[#shown + 1] = name
         end
@@ -909,8 +909,25 @@ local function pack(target, specs, source, options)
   -- the installer: if asked for, and renewed if the disk has one, so
   -- that no old pk stays on it
   if options.installer or fs.exists(fs.concat(root, ".install")) then
-    -- The pk packed on the disk, if any; else the one running. Its
-    -- version goes along, so that a newer installed pk can take over.
+    -- pk also goes onto the disk as a package, offered (not picked to
+    -- begin with) unless it was named: from outside one cannot see that
+    -- the disk holds it. It is renewed with every pack.
+    if not disk.pk or disk.pk.offered then
+      local order, seen = {}, {}
+      if collect("pk", source, order, seen, {}) then
+        for _, cfg in ipairs(order) do
+          if cfg.name == "pk" and copy(cfg, source, root, false) then
+            local record = loadRecords(root).pk
+            record.offered = true
+            saveRecord(root, record)
+            io.write("pk " .. tostring(cfg.version) .. " (offered)\n")
+          end
+        end
+      end
+      disk = loadRecords(root)
+    end
+    -- The installer is the pk on the disk, if any; else the one running.
+    -- Its version goes along, so that a newer installed pk can take over.
     local self, version
     if disk.pk then
       self, version = fs.concat(root, "/usr/bin/pk.lua"), disk.pk.version
@@ -1118,9 +1135,11 @@ if command == "install" then
       if not disk[name].auto then
         local have = installed[name]
         local current = have and (compare(have.version, disk[name].version) or -1) >= 0
-        items[#items + 1] = {name = name, on = not current,
+        local offered = disk[name].offered
+        items[#items + 1] = {name = name, on = not current and not offered,
                              label = name .. " " .. tostring(disk[name].version)
-                                     .. (have and (" (installed " .. have.version .. ")") or "")}
+                                     .. (have and (" (installed " .. have.version .. ")")
+                                         or offered and " (optional: the package manager)" or "")}
       end
     end
     if #items > 1 and not options.yes then
@@ -1133,7 +1152,7 @@ if command == "install" then
     end
     wanted, keepNewer = {}, true
     for _, item in ipairs(items) do
-      if item.on or #items == 1 then wanted[#wanted + 1] = {name = item.name} end
+      if item.on or (#items == 1 and not disk[item.name].offered) then wanted[#wanted + 1] = {name = item.name} end
     end
     if #wanted == 0 then
       io.write("Nothing to install.\n")

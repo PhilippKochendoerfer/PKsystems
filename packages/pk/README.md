@@ -162,8 +162,11 @@ label back), so it needs not know how long a label may be:
 OpenOS `install` shows the label when it asks, and `install <label>`
 picks that disk (read in OpenOS 1.8.9, `lib/core/install_basics.lua`).
 
-pk itself is installed only if it is packed too:
-`pk pack --installer /mnt/abc pk counter`.
+pk itself is installed only if someone picks it. Packed by name
+(`pk pack --installer /mnt/abc pk counter`), it is picked in the menu
+to begin with. With `--installer` alone it is still on the disk, as
+`(optional: the package manager)`, but not picked: from outside one
+cannot see that the disk holds it.
 
 By default `pack` takes the packages from this computer, so they must
 be installed. `--github` (or a `name@version`) takes them from GitHub
