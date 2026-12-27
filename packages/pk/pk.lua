@@ -755,7 +755,7 @@ local INSTALLER = [[
 -- Run by OpenOS `install` instead of copying this disk: lets pk install
 -- the packages on it, with version checks. Written by pk pack.
 local pk = assert(loadfile(install.from .. ".pk/pk.lua"))
-pk("install", "--from=" .. install.from)
+pk("install", "--from=" .. install.from, "--installer-run")
 ]]
 
 -- Files and folders below root, as paths starting with "/"; folders
@@ -808,7 +808,7 @@ local function pack(target, specs, source, options)
       files, disk = {}, {}
     end
   elseif #files > 0 then
-    local known = {["/.install"] = true, ["/.pk/pk.lua"] = true}
+    local known = {["/.install"] = true, ["/.pk/pk.lua"] = true, ["/.pk/version"] = true}
     for name, record in pairs(disk) do
       known[RECORDS .. name .. ".cfg"] = true
       for _, f in ipairs(record.files or {}) do known[f] = true end
@@ -909,15 +909,24 @@ local function pack(target, specs, source, options)
   -- the installer: if asked for, and renewed if the disk has one, so
   -- that no old pk stays on it
   if options.installer or fs.exists(fs.concat(root, ".install")) then
-    local self = os.getenv("_")
-    if not (self and self:match("pk%.lua$")) then self = "/usr/bin/pk.lua" end
+    -- The pk packed on the disk, if any; else the one running. Its
+    -- version goes along, so that a newer installed pk can take over.
+    local self, version
+    if disk.pk then
+      self, version = fs.concat(root, "/usr/bin/pk.lua"), disk.pk.version
+    else
+      self = os.getenv("_")
+      if not (self and self:match("pk%.lua$")) then self = "/usr/bin/pk.lua" end
+      version = (loadRecords("/").pk or {}).version
+    end
     local code = readFile(self)
     if not code or not writeFile(fs.concat(root, ".pk/pk.lua"), code)
+       or not writeFile(fs.concat(root, ".pk/version"), tostring(version or "0.0.0"))
        or not writeFile(fs.concat(root, ".install"), INSTALLER) then
       io.stderr:write("writing the installer failed\n")
       return 1
     end
-    io.write("installer: pk\n")
+    io.write("installer: pk " .. tostring(version or "(version unknown)") .. "\n")
   end
   io.write("Done. On the other computer, insert the disk and type install.\n")
   return 0
@@ -1057,6 +1066,20 @@ Usage:
 ]]
 
 local args, options = shell.parse(...)
+
+-- Started by a disk's .install: if this computer has a newer pk, that
+-- one does the work (started without --installer-run, so it does not
+-- hand over again).
+if options["installer-run"] and options.from then
+  local own = readFile(fs.concat(shell.resolve(options.from), ".pk/version"))
+  local host = loadRecords("/").pk
+  if own and host and fs.exists("/usr/bin/pk.lua") and (compare(host.version, own) or 0) > 0 then
+    io.write("using the installed pk " .. host.version .. " (newer than " .. own .. " on the disk)\n")
+    local installed = assert(loadfile("/usr/bin/pk.lua"))
+    return installed("install", "--from=" .. options.from)
+  end
+end
+
 local command = table.remove(args, 1)
 local target = command == "pack" and table.remove(args, 1)
 local specs, reason = parseSpecs(command == "search" and {} or args)

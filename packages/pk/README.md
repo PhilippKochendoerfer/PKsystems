@@ -172,7 +172,10 @@ tags as `install` does; `--ref` or `--from` as for `install`.
 The installer is a `.install` file on the disk: OpenOS `install` runs
 it instead of copying (read in OpenOS 1.8.9,
 `lib/core/install_basics.lua`). It starts `.pk/pk.lua` from the disk
-with `install --from=<disk>`.
+with `install --from=<disk>`. That pk is the one packed on the disk, or
+else the one that packed it; its version is in `.pk/version`. If the
+computer has a newer pk installed, the disk's pk hands the work over to
+it, so the newest pk at hand always installs.
 
 ## What is installed
 
