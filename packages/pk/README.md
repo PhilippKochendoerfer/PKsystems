@@ -3,7 +3,7 @@
 The package manager of PKsystems: installs, updates, removes, finds and
 packs packages of this repository on an OpenComputers machine (#11).
 
-Version 0.1.0. Needs OpenOS; an internet card for GitHub.
+Version 0.1.0 (on work branches `0.1.0-dev.<n>`, D25). Needs OpenOS; an internet card for GitHub.
 
 ## First install
 

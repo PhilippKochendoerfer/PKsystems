@@ -176,12 +176,18 @@ Why: themes can be combined (a base theme plus additions), theme
 packages never overwrite each other, and switching a theme means
 editing one line.
 
-## D25 Versions change only when merged to main
+## D25 Versions on work branches and main
 2026-12-27. Adds to D16.
-- A package's version in `package.cfg` is raised only in the change
-  that is merged to main, once per merge. Work branches keep the
-  version they started from.
-- Merges to main are squash merges, so main gets one commit per change.
+- On a work branch, the first commit that changes a package sets its
+  version to the planned next version with `-dev.1`, e.g. `0.1.3-dev.1`.
+  Every further commit that changes the package raises the number:
+  `-dev.2`, `-dev.3`, ...
+- The merge to main drops the suffix: main has `0.1.3`. One merge, one
+  version. Merges to main are squash merges.
+- Tags never have a suffix: only tested states of main are tagged.
+- As in semver, `0.1.3-dev.9` comes before `0.1.3`, so an installed dev
+  version is offered the release as an update.
 Why: main holds only finished states, each merge is one version, and
 the tag `<package>-v<version>` of a tested state names exactly one
-state of main.
+state of main. The dev number shows in game which state of a work
+branch is installed.

@@ -126,18 +126,43 @@ end
 
 ---------------------------------------------------------------- versions (D16)
 
+-- "0.1.0" or, on work branches, "0.1.0-dev.3" (D25): {0, 1, 0, pre =
+-- {"dev", 3}}; nil if it is not a version.
 local function parse(v)
-  local a, b, c = tostring(v):match("^(%d+)%.(%d+)%.(%d+)$")
+  local a, b, c, rest = tostring(v):match("^(%d+)%.(%d+)%.(%d+)(.*)$")
   if not a then return nil end
-  return {tonumber(a), tonumber(b), tonumber(c)}
+  local version = {tonumber(a), tonumber(b), tonumber(c)}
+  if rest ~= "" then
+    local pre = rest:match("^%-([%w%.]+)$")
+    if not pre then return nil end
+    version.pre = {}
+    for part in pre:gmatch("[^%.]+") do
+      version.pre[#version.pre + 1] = tonumber(part) or part
+    end
+  end
+  return version
 end
 
--- -1, 0 or 1; nil if one is not a version.
+-- -1, 0 or 1; nil if one is not a version. As in semver, a version with
+-- a suffix comes before the one without: 0.1.0-dev.9 < 0.1.0, and
+-- dev.2 < dev.10.
 local function compare(a, b)
   local x, y = parse(a), parse(b)
   if not x or not y then return nil end
   for i = 1, 3 do
     if x[i] ~= y[i] then return x[i] < y[i] and -1 or 1 end
+  end
+  if not x.pre or not y.pre then
+    if x.pre == y.pre then return 0 end
+    return x.pre and -1 or 1
+  end
+  for i = 1, math.max(#x.pre, #y.pre) do
+    local p, q = x.pre[i], y.pre[i]
+    if p == nil or q == nil then return p == nil and -1 or 1 end
+    if p ~= q then
+      if type(p) == type(q) then return p < q and -1 or 1 end
+      return type(p) == "number" and -1 or 1     -- numbers before words
+    end
   end
   return 0
 end
