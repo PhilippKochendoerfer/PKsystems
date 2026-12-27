@@ -126,6 +126,13 @@ ui and counter take about 135 KB. Two kinds of disk:
 | `install` does | OpenOS copies the disk as it is | OpenOS runs pk from the disk |
 | pk needed there | no | no |
 | newer installed versions | overwritten | kept |
+| choose what to install | no, all | yes, in a checkbox menu |
+
+With the installer, a disk with several packages shows a checkbox menu
+of the packages named when packing; their dependencies come along as
+needed. Packages installed in the same or a newer version are not
+picked to begin with. The same happens with
+`pk install --from=/mnt/abc`; `--yes` installs without the menu.
 
 If the target is a whole disk, `pack` labels it: by default the first
 package other than pk and its version (`counter 0.1.0`, or `counter +2`

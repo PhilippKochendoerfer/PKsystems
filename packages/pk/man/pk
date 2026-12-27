@@ -32,9 +32,11 @@ DESCRIPTION
                    per package, like the repository's packages/, or a
                    disk written by pk pack
 
-    Without PACKAGE and with --from a packed disk, installs everything
-    on the disk, but keeps packages installed in the same or a newer
-    version.
+    Without PACKAGE and with --from a packed disk, installs the packages
+    that were named when packing; if there are several, pick them in a
+    checkbox menu. Their dependencies come along as needed. Packages
+    installed in the same or a newer version are not picked to begin
+    with. --yes: no menu, all that are not installed yet.
 
   update
     Installs the newest compatible version of each installed PACKAGE,

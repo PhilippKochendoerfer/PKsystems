@@ -23,9 +23,10 @@
 --            dependencies that are already installed are kept. A kept
 --            dependency that is older than asked for is replaced; one
 --            that is newer than fits stays, with a warning.
---            Without packages and with --from=<packed disk> it installs
---            everything on the disk, but keeps packages that are
---            installed in the same or a newer version.
+--            Without packages and with --from=<packed disk> it offers
+--            the packages named when packing in a checkbox menu (not
+--            those installed in the same or a newer version); --yes
+--            takes them without asking.
 -- uninstall  deletes the files of each package. Refuses if another
 --            installed package depends on it, unless --force. With --deps
 --            it offers to remove dependencies that nothing needs any more
@@ -941,11 +942,39 @@ if command == "install" then
       io.write(USAGE)
       return
     end
-    -- everything on a packed disk, as it was packed
+    -- From a packed disk: the packages named when packing, picked in a
+    -- menu if there are several; their dependencies come along as
+    -- needed. Ones installed in the same or a newer version are not
+    -- picked to begin with.
     local disk = loadRecords(shell.resolve(options.from))
+    local installed = loadRecords("/")
+    local items = {}
+    for _, name in ipairs(source.names()) do
+      if not disk[name].auto then
+        local have = installed[name]
+        local current = have and (compare(have.version, disk[name].version) or -1) >= 0
+        items[#items + 1] = {name = name, on = not current,
+                             label = name .. " " .. tostring(disk[name].version)
+                                     .. (have and (" (installed " .. have.version .. ")") or "")}
+      end
+    end
+    if #items > 1 and not options.yes then
+      local fs_, label = fs.get(shell.resolve(options.from))
+      io.write("Install from " .. tostring(fs_ and fs_.getLabel and fs_.getLabel() or label) .. ":\n")
+      if not menu(items) then
+        io.write("Cancelled.\n")
+        return
+      end
+    end
     wanted, keepNewer = {}, true
-    for _, name in ipairs(source.names()) do wanted[#wanted + 1] = {name = name} end
-    autoOf = function(name) return disk[name].auto == true end
+    for _, item in ipairs(items) do
+      if item.on or #items == 1 then wanted[#wanted + 1] = {name = item.name} end
+    end
+    if #wanted == 0 then
+      io.write("Nothing to install.\n")
+      return
+    end
+    autoOf = function() return false end
   end
   io.write("from " .. source.label .. "\n")
   local failed = install(source, wanted, keepNewer, autoOf)
