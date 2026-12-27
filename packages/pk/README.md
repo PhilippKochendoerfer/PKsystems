@@ -127,6 +127,12 @@ ui and counter take about 135 KB. Two kinds of disk:
 | pk needed there | no | no |
 | newer installed versions | overwritten | kept |
 
+If the target is a whole disk, `pack` labels it: by default the first
+package other than pk and its version (`counter 0.1.0`, or `counter +2`
+for more), with `--label=<text>` as given; at most 16 characters.
+OpenOS `install` shows the label when it asks, and `install <label>`
+picks that disk (read in OpenOS 1.8.9, `lib/core/install_basics.lua`).
+
 pk itself is installed only if it is packed too:
 `pk pack --installer /mnt/abc pk counter`.
 

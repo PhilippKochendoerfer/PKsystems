@@ -6,8 +6,8 @@ SYNOPSIS
   pk update [--yes] [PACKAGE...]
   pk uninstall [--deps] [--force] [--yes] PACKAGE...
   pk search [--ref=REF] [--from=FOLDER] [TEXT]
-  pk pack [--installer] [--github] [--ref=REF] [--from=FOLDER]
-          TARGET PACKAGE[@VERSION]...
+  pk pack [--installer] [--label=LABEL] [--github] [--ref=REF]
+          [--from=FOLDER] TARGET PACKAGE[@VERSION]...
   pk list
   pk check [--on|--off|--quiet]
 
@@ -74,6 +74,10 @@ DESCRIPTION
                  lets pk install the packages, without overwriting
                  newer versions. pk itself is installed only if pk is
                  one of the PACKAGEs.
+    --label=LABEL  the label of the disk; by default the first PACKAGE
+                   other than pk and its version, e.g. "counter 0.1.0",
+                   or "counter +2" for more. At most 16 characters. Only
+                   if TARGET is a whole disk, not a folder.
 
   list
     Shows the installed packages and their versions; (auto) marks

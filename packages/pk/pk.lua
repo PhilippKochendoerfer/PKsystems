@@ -4,7 +4,7 @@
 --   pk update [--yes] [<package>...]
 --   pk uninstall [--deps] [--force] [--yes] <package>...
 --   pk search [--ref=...] [--from=...] [<text>]
---   pk pack [--installer] [--github] [--ref=...] [--from=...] <target> <package>[@<version>]...
+--   pk pack [--installer] [--label=...] [--github] [--ref=...] [--from=...] <target> <package>[@<version>]...
 --   pk list
 --   pk check [--on|--off|--quiet]
 --
@@ -749,6 +749,22 @@ local function pack(target, specs, source, options)
     io.write(cfg.name .. " " .. tostring(cfg.version) .. (named[cfg.name] and "" or " (dependency)") .. "\n")
     if not copy(cfg, source, root, not named[cfg.name]) then return 1 end
   end
+  -- the label of the disk, if target is a whole disk and not a folder
+  local proxy, mount = fs.get(root)
+  local function bare(p) return (p:gsub("^/+", ""):gsub("/+$", "")) end
+  if proxy and mount and bare(mount) == bare(root) and bare(root) ~= "" and proxy.setLabel then
+    local label = options.label
+    if type(label) ~= "string" then
+      local shown = {}
+      for _, spec in ipairs(specs) do
+        if spec.name ~= "pk" or #specs == 1 then shown[#shown + 1] = spec.name end
+      end
+      label = #shown == 1 and (shown[1] .. " " .. tostring(seen[shown[1]].version))
+              or (shown[1] .. " +" .. (#shown - 1))
+    end
+    label = label:sub(1, 16)
+    if pcall(proxy.setLabel, label) then io.write("label: " .. label .. "\n") end
+  end
   if options.installer then
     local self = os.getenv("_")
     if not (self and self:match("pk%.lua$")) then self = "/usr/bin/pk.lua" end
@@ -892,7 +908,7 @@ Usage:
   pk update [--yes] [<package>...]
   pk uninstall [--deps] [--force] [--yes] <package>...
   pk search [--ref=...] [--from=...] [<text>]
-  pk pack [--installer] [--github] [--ref=...] [--from=...] <target> <package>[@<version>]...
+  pk pack [--installer] [--label=...] [--github] [--ref=...] [--from=...] <target> <package>[@<version>]...
   pk list
   pk check [--on|--off|--quiet]
 ]]
