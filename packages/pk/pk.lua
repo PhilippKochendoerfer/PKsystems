@@ -1,16 +1,28 @@
 -- pk: the package manager of PKsystems (#11).
 --
 --   pk install [--ref=<branch or tag>] [--from=<folder>] [<package>[@<version>]...]
+--   pk update [--yes] [<package>...]
 --   pk uninstall [--deps] [--force] [--yes] <package>...
+--   pk search [--ref=...] [--from=...] [<text>]
 --   pk pack [--installer] [--github] [--ref=...] [--from=...] <target> <package>[@<version>]...
 --   pk list
+--   pk check [--on|--off|--quiet]
 --
+-- update     installs the newest compatible tag (D16) of each installed
+--            package, or of those named; newer dependencies come along;
+--            pk itself last. Newer incompatible versions are only shown.
+-- search     lists the packages (newest tag), or those whose name or
+--            description holds <text>; with --ref those on a branch,
+--            with --from those in a folder or on a disk.
+-- check      says which packages can be updated. --quiet asks GitHub
+--            only once per boot and says nothing if there is nothing;
+--            --on / --off put it into /home/.shrc, run at shell start.
 -- install    reads the package's package.cfg (D15, D18), installs missing
 --            dependencies first, then copies its files. Packages named on
 --            the command line are installed again even if present;
 --            dependencies that are already installed are kept. A kept
---            dependency that does not match the version asked for only
---            gives a warning.
+--            dependency that is older than asked for is replaced; one
+--            that is newer than fits stays, with a warning.
 --            Without packages and with --from=<packed disk> it installs
 --            everything on the disk, but keeps packages that are
 --            installed in the same or a newer version.
@@ -26,7 +38,8 @@
 --            --installer also puts pk on the disk as installer, so that
 --            `install` runs pk (version checks, no overwriting of newer
 --            versions). pk itself is installed only if it is packed too.
--- list       shows the installed packages and their versions.
+-- list       shows the installed packages and their versions, and newer
+--            ones known from the last time GitHub was asked.
 --
 -- Sources for install and pack:
 --   GitHub tags default for install (--github for pack): each package
@@ -52,7 +65,12 @@ local term = require("term")
 
 local REPO = "https://raw.githubusercontent.com/PhilippKochendoerfer/PKsystems/"
 local API = "https://api.github.com/repos/PhilippKochendoerfer/PKsystems/git/matching-refs/tags/"
+local CONTENTS = "https://api.github.com/repos/PhilippKochendoerfer/PKsystems/contents/packages?ref="
 local RECORDS = "/etc/pk/installed/"
+local LATEST = "/etc/pk/latest.cfg"         -- the last tag index, for list and check
+local CHECKED = "/tmp/pk-checked"           -- pk check asked GitHub since boot
+local SHRC = "/home/.shrc"                  -- run by OpenOS /etc/profile.lua
+local CHECK_LINE = "pk check --quiet"
 
 ---------------------------------------------------------------- files
 
@@ -172,13 +190,81 @@ local function parseCfg(name, text, reason)
   return cfg
 end
 
+-- A GitHub API answer: the body if it is a JSON list, else nil and the
+-- reason (e.g. the rate limit).
+local function apiList(url)
+  local body, reason = download(url)
+  if not body then return nil, reason end
+  if not body:match("^%s*%[") then
+    return nil, body:match('"message"%s*:%s*"([^"]*)"') or "unexpected answer"
+  end
+  return body
+end
+
 -- The repository layout: <package>/package.cfg and the files beside it.
-local function repoSource(get, label)
+-- names() lists the packages, or nil and the reason.
+local function repoSource(get, label, names)
   return {
     label = label,
     package = function(name) return parseCfg(name, get(name, "package.cfg")) end,
     read = get,
+    names = names,
   }
+end
+
+---------------------------------------------------------------- tags
+-- All tags <package>-v<version> on GitHub, asked once per run with one
+-- API request: name -> versions, newest first. Each successful answer is
+-- kept in LATEST for pk list and pk check.
+
+local tagCache
+local function tagIndex()
+  if tagCache then return tagCache end
+  local body, reason = apiList(API)
+  if not body then return nil, reason end
+  local index = {}
+  for name, version in body:gmatch('"refs/tags/([^"]-)%-v(%d+%.%d+%.%d+)"') do
+    index[name] = index[name] or {}
+    table.insert(index[name], version)
+  end
+  for _, list in pairs(index) do
+    table.sort(list, function(a, b) return compare(a, b) > 0 end)
+  end
+  tagCache = index
+  writeFile(LATEST, serialization.serialize(index))
+  return index
+end
+
+-- Per installed package that has a newer tag: {name, have, best =
+-- newest compatible version or nil, newest}. index: from tagIndex or
+-- LATEST; only: a set of names, or nil for all.
+local function updatesOf(index, records, only)
+  local list = {}
+  for _, name in ipairs(sortedKeys(records)) do
+    local have, versions = records[name].version, index[name]
+    if versions and (not only or only[name]) and (compare(versions[1], have) or 0) > 0 then
+      local best
+      for _, version in ipairs(versions) do
+        if (compare(version, have) or 0) > 0 and satisfies(version, have) then
+          best = version
+          break
+        end
+      end
+      list[#list + 1] = {name = name, have = have, best = best, newest = versions[1]}
+    end
+  end
+  return list
+end
+
+-- "2 packages can be updated (ui, counter): pk update", or nil.
+local function updateNotice(updates)
+  local names = {}
+  for _, u in ipairs(updates) do
+    if u.best then names[#names + 1] = u.name end
+  end
+  if #names == 0 then return nil end
+  return #names .. (#names == 1 and " package" or " packages") .. " can be updated ("
+         .. table.concat(names, ", ") .. "): pk update"
 end
 
 -- GitHub, each package from one of its tags <package>-v<version>: the
@@ -186,24 +272,7 @@ end
 -- asked for (D16), else the newest. A dependency without a fitting tag
 -- is taken from where the package that needs it came from.
 local function tagSource()
-  local refOf, cache = {}, {}
-
-  -- The versions that have a tag, newest first; or nil and the reason.
-  local function tagged(name)
-    if not cache[name] then
-      local body, reason = download(API .. name .. "-v")
-      if not body then return nil, reason end
-      if not body:match("^%s*%[") then        -- e.g. the rate limit
-        return nil, body:match('"message"%s*:%s*"([^"]*)"') or "unexpected answer"
-      end
-      local list = {}
-      local pattern = '"refs/tags/' .. (name:gsub("%p", "%%%0")) .. '%-v(%d+%.%d+%.%d+)"'
-      for version in body:gmatch(pattern) do list[#list + 1] = version end
-      table.sort(list, function(a, b) return compare(a, b) > 0 end)
-      cache[name] = list
-    end
-    return cache[name]
-  end
+  local refOf = {}
 
   local function get(name, path)
     return download(REPO .. refOf[name] .. "/packages/" .. name .. "/" .. path)
@@ -212,14 +281,27 @@ local function tagSource()
   return {
     label = "GitHub, tested versions (tags)",
     read = get,
+    names = function()
+      local index, reason = tagIndex()
+      if not index then return nil, reason end
+      return sortedKeys(index)
+    end,
     package = function(name, want, exact, parent)
       local ref
       if exact then
         ref = name .. "-v" .. want
+        local index = tagIndex()
+        if index then
+          local found = false
+          for _, version in ipairs(index[name] or {}) do
+            if version == want then found = true end
+          end
+          if not found then return nil, "no tag " .. ref end
+        end
       else
-        local list, reason = tagged(name)
-        if not list then return nil, "no list of tags: " .. tostring(reason) end
-        for _, version in ipairs(list) do
+        local index, reason = tagIndex()
+        if not index then return nil, "no list of tags: " .. tostring(reason) end
+        for _, version in ipairs(index[name] or {}) do
           if not want or satisfies(version, want) then
             ref = name .. "-v" .. version
             break
@@ -259,6 +341,7 @@ local function installedSource(root, label)
     end,
     read = function(_, target) return readFile(fs.concat(root, target)) end,
     names = function() return sortedKeys(records) end,
+    packed = true,
   }
 end
 
@@ -280,13 +363,28 @@ local function sourceOf(options, default, specs)
     end
     return repoSource(function(name, path)
       return readFile(fs.concat(root, name, path))
-    end, root)
+    end, root, function()
+      local list = {}
+      for entry in fs.list(root) do
+        local name = entry:gsub("/$", "")
+        if fs.exists(fs.concat(root, name, "package.cfg")) then list[#list + 1] = name end
+      end
+      table.sort(list)
+      return list
+    end)
   end
   if options.ref then
     local ref = options.ref
     return repoSource(function(name, path)
       return download(REPO .. ref .. "/packages/" .. name .. "/" .. path)
-    end, "GitHub " .. ref)
+    end, "GitHub " .. ref, function()
+      local body, reason = apiList(CONTENTS .. ref)
+      if not body then return nil, reason end
+      local list = {}
+      for name in body:gmatch('"path"%s*:%s*"packages/([^"/]+)"') do list[#list + 1] = name end
+      table.sort(list)
+      return list
+    end)
   end
   if default == "here" and not versioned and not options.github then
     return installedSource("/", "this computer")
@@ -318,7 +416,7 @@ local function collect(name, source, order, seen, path, kept, want, exact, paren
     io.stderr:write(name .. ": dependency loop\n")
     return false
   end
-  local have = kept and kept(name)
+  local have = kept and kept(name, want)
   if have then
     seen[name] = {name = name, version = have.version, depends = {}, kept = true}
     order[#order + 1] = seen[name]
@@ -371,14 +469,31 @@ local function install(source, wanted, keepNewer, autoOf)
   local installed = loadRecords("/")
   local named = {}
   for _, spec in ipairs(wanted) do named[spec.name] = true end
-  -- installed dependencies are kept and not asked for again
-  local function kept(name)
-    return not named[name] and installed[name]
+  -- Installed dependencies are kept and not asked for again, unless
+  -- they are older than asked for: then they are replaced. One that is
+  -- newer than fits stays (with a warning below), as going back could
+  -- break the packages that wanted it newer.
+  local function kept(name, want)
+    local have = installed[name]
+    if named[name] or not have then return nil end
+    if want and not satisfies(have.version, want) and (compare(have.version, want) or 1) < 0 then
+      return nil
+    end
+    return have
   end
   local order, seen, failed = {}, {}, 0
   for _, spec in ipairs(wanted) do
     if not collect(spec.name, source, order, seen, {}, kept, spec.version, spec.version ~= nil) then
       failed = failed + 1
+    end
+  end
+  -- pk itself last: it has no dependencies, and if it fails, the rest
+  -- is done
+  for i, cfg in ipairs(order) do
+    if cfg.name == "pk" then
+      table.remove(order, i)
+      order[#order + 1] = cfg
+      break
     end
   end
 
@@ -389,12 +504,27 @@ local function install(source, wanted, keepNewer, autoOf)
       io.write(name .. " " .. have.version .. " (installed, kept)\n")
       final[name] = have.version
     else
-      io.write(name .. " " .. tostring(cfg.version) .. "\n")
+      if have and have.version == cfg.version then
+        io.write(name .. " " .. have.version .. " (again)\n")
+      else
+        io.write(name .. " " .. (have and (have.version .. " -> ") or "") .. tostring(cfg.version) .. "\n")
+      end
       -- a package once installed on purpose stays so
       local auto = not named[name] or autoOf(name)
       if have and not have.auto then auto = false end
       if copy(cfg, source, "/", auto) then
         final[name] = cfg.version
+        -- files the old version had and the new one has not
+        if have then
+          local now = {}
+          for _, target in pairs(cfg.files or {}) do now[target] = true end
+          for _, target in ipairs(have.files or {}) do
+            if not now[target] then fs.remove(target) end
+          end
+        end
+        if name == "pk" and not have then
+          io.write("Tip: pk check --on shows available updates when the shell starts.\n")
+        end
       else
         failed = failed + 1
       end
@@ -600,7 +730,7 @@ local pk = assert(loadfile(install.from .. ".pk/pk.lua"))
 pk("install", "--from=" .. install.from)
 ]]
 
-local function pack(target, specs, source)
+local function pack(target, specs, source, options)
   local root = shell.resolve(target)
   if not fs.isDirectory(root) then
     io.stderr:write(target .. ": not a folder\n")
@@ -636,20 +766,143 @@ end
 
 ---------------------------------------------------------------- commands
 
+---------------------------------------------------------------- update
+
+local function update(names, options)
+  local records = loadRecords("/")
+  local only
+  if #names > 0 then
+    only = {}
+    for _, name in ipairs(names) do
+      if not records[name] then
+        io.stderr:write(name .. ": not installed\n")
+        return 1
+      end
+      only[name] = true
+    end
+  end
+  local index, reason = tagIndex()
+  if not index then
+    io.stderr:write("no list of tags: " .. tostring(reason) .. "\n")
+    return 1
+  end
+  local specs = {}
+  for _, u in ipairs(updatesOf(index, records, only)) do
+    if u.best then
+      io.write(u.name .. " " .. u.have .. " -> " .. u.best .. "\n")
+      specs[#specs + 1] = {name = u.name, version = u.best}
+    end
+    if u.newest ~= u.best then
+      io.write("(" .. u.name .. " " .. u.newest .. " exists, not compatible: pk install "
+               .. u.name .. "@" .. u.newest .. ")\n")
+    end
+  end
+  if #specs == 0 then
+    io.write("Everything is up to date.\n")
+    return 0
+  end
+  if not options.yes and not askYes("Update?") then
+    io.write("Cancelled.\n")
+    return 0
+  end
+  local failed = install(tagSource(), specs, false, function(name)
+    return records[name].auto == true
+  end)
+  if failed > 0 then
+    io.stderr:write(failed .. " failed.\n")
+    return 1
+  end
+  io.write("Done. Type reboot before using a new or changed library.\n")
+  return 0
+end
+
+---------------------------------------------------------------- search
+
+local function search(text, source)
+  local names, reason = source.names and source.names()
+  if not names then
+    io.stderr:write("cannot list packages: " .. tostring(reason or "not here") .. "\n")
+    return 1
+  end
+  local records = loadRecords("/")
+  local needle = text and text:lower()
+  local found = 0
+  for _, name in ipairs(names) do
+    local cfg = source.package(name)
+    local description = cfg and cfg.description or ""
+    if not needle or name:lower():find(needle, 1, true)
+       or description:lower():find(needle, 1, true) then
+      found = found + 1
+      local have = records[name] and (" (" .. records[name].version .. ")") or ""
+      io.write(name .. " " .. tostring(cfg and cfg.version or "?") .. have
+               .. "  " .. description .. "\n")
+    end
+  end
+  if found == 0 then io.write("nothing found\n") end
+  return 0
+end
+
+---------------------------------------------------------------- check
+
+-- Turns the notice at shell start on or off: a line in /home/.shrc,
+-- which OpenOS runs at shell start (read in OpenOS 1.8.9
+-- /etc/profile.lua). The user's file, so only on request.
+local function setCheck(on)
+  local lines, present = {}, false
+  for line in ((readFile(SHRC) or "") .. "\n"):gmatch("([^\n]*)\n") do
+    if line == CHECK_LINE then present = true
+    else lines[#lines + 1] = line end
+  end
+  while lines[#lines] == "" do lines[#lines] = nil end
+  if on then lines[#lines + 1] = CHECK_LINE end
+  if on == present then
+    io.write("Already " .. (on and "on" or "off") .. ".\n")
+    return 0
+  end
+  writeFile(SHRC, table.concat(lines, "\n") .. (#lines > 0 and "\n" or ""))
+  io.write((on and "On" or "Off") .. ": " .. SHRC .. "\n")
+  return 0
+end
+
+-- quiet: at shell start. Asks GitHub once per boot, otherwise uses the
+-- last answer; says nothing if there is nothing to update or no answer.
+local function check(quiet)
+  local index, reason
+  if quiet and fs.exists(CHECKED) then
+    index = readTable(LATEST)
+  else
+    index, reason = tagIndex()
+    if quiet then writeFile(CHECKED, "") end
+    if not index then
+      if not quiet then io.stderr:write("no list of tags: " .. tostring(reason) .. "\n") end
+      return quiet and 0 or 1
+    end
+  end
+  local notice = index and updateNotice(updatesOf(index, loadRecords("/")))
+  if notice then io.write(notice .. "\n")
+  elseif not quiet then io.write("Everything is up to date.\n") end
+  return 0
+end
+
+---------------------------------------------------------------- commands
+
 local USAGE = [[
 Usage:
   pk install [--ref=<branch or tag>] [--from=<folder>] [<package>[@<version>]...]
+  pk update [--yes] [<package>...]
   pk uninstall [--deps] [--force] [--yes] <package>...
+  pk search [--ref=...] [--from=...] [<text>]
   pk pack [--installer] [--github] [--ref=...] [--from=...] <target> <package>[@<version>]...
   pk list
+  pk check [--on|--off|--quiet]
 ]]
 
 local args, options = shell.parse(...)
 local command = table.remove(args, 1)
 local target = command == "pack" and table.remove(args, 1)
-local specs, reason = parseSpecs(args)
+local specs, reason = parseSpecs(command == "search" and {} or args)
 local source
-if specs and (command == "install" or command == "pack") then
+if specs and (command == "install" or command == "pack" or command == "search") then
   source, reason = sourceOf(options, command == "pack" and "here" or "tags", specs)
 end
 if not specs or reason then
@@ -657,10 +910,18 @@ if not specs or reason then
   return
 end
 
+-- After a command that asked GitHub for tags anyway: the update notice.
+local function notice()
+  if tagCache then
+    local text = updateNotice(updatesOf(tagCache, loadRecords("/")))
+    if text then io.write(text .. "\n") end
+  end
+end
+
 if command == "install" then
   local wanted, keepNewer, autoOf = specs, false, function() return false end
   if #specs == 0 then
-    if not source.names or not options.from then
+    if not source.packed then
       io.write(USAGE)
       return
     end
@@ -677,20 +938,40 @@ if command == "install" then
   else
     io.write("Done. Type reboot before using a new or changed library.\n")
   end
+  notice()
+
+elseif command == "update" then
+  update(args, options)
 
 elseif command == "uninstall" and #args > 0 then
   uninstall(args, options)
 
+elseif command == "search" and #args <= 1 then
+  search(args[1], source)
+  notice()
+
 elseif command == "pack" and target and #specs > 0 then
-  pack(target, specs, source)
+  pack(target, specs, source, options)
 
 elseif command == "list" then
   local records = loadRecords("/")
   local names = sortedKeys(records)
+  local available = {}
+  for _, u in ipairs(updatesOf(readTable(LATEST) or {}, records)) do
+    available[u.name] = u.best or u.newest
+  end
   if #names == 0 then io.write("nothing installed\n") end
   for _, name in ipairs(names) do
     io.write(name .. " " .. tostring(records[name].version)
-             .. (records[name].auto and " (auto)" or "") .. "\n")
+             .. (records[name].auto and " (auto)" or "")
+             .. (available[name] and ("  (" .. available[name] .. " available)") or "") .. "\n")
+  end
+
+elseif command == "check" then
+  if options.on or options.off then
+    setCheck(options.on == true)
+  else
+    check(options.quiet)
   end
 
 else

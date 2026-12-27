@@ -1,7 +1,7 @@
 # pk
 
-The package manager of PKsystems: installs, removes and packs packages
-of this repository on an OpenComputers machine (#11).
+The package manager of PKsystems: installs, updates, removes, finds and
+packs packages of this repository on an OpenComputers machine (#11).
 
 Version 0.1.0. Needs OpenOS; an internet card for GitHub.
 
@@ -27,9 +27,12 @@ pk install ui-examples            # also installs ui, which it needs
 pk install counter@0.1.0          # an older version
 pk install --ref=main counter     # not tested yet: as on main
 pk install --from=/home/packages counter
+pk update                         # newest compatible versions
+pk search ui                      # find packages
 pk uninstall --deps ui-examples   # and ui, if nothing else needs it
 pk pack /mnt/abc counter          # counter and ui onto a disk
 pk list
+pk check --on                     # notice of updates at shell start
 ```
 
 ### install
@@ -41,20 +44,55 @@ pk list
   for (D16): `counter 0.1.0` needing `ui 0.1.0` gets `ui 0.1.3` if that
   is tagged. Without a fitting tag, from where the package that needs
   it came from, with a warning.
-- The tags are asked from GitHub's API
-  (`git/matching-refs/tags/<package>-v`), once per package and run.
-  Without login GitHub allows 60 such requests per hour and IP; on a
+- The tags are asked from GitHub's API (`git/matching-refs/tags/`), all
+  in one request per command. Without login GitHub allows 60 such requests per hour and IP; on a
   server all computers share one.
 - `--ref=<branch or tag>` takes everything from there instead, e.g.
   `--ref=main`, or a work branch to test several changed packages
   together.
 - Dependencies (`depends` in `package.cfg`, D15) are installed first,
-  recursively, if missing. An installed dependency is kept, even if its
-  version is not the one asked for (D16); that only gives a warning.
+  recursively, if missing. An installed dependency that is older than
+  asked for (D16) is replaced; one that is newer than fits stays, with a
+  warning, as going back could break the packages that wanted it newer.
 - Packages named on the command line are installed again, even if they
   are installed already; existing files are overwritten.
 - After installing a library, `reboot`: `require` keeps loaded
   libraries until then.
+
+### update
+
+- Installs the newest compatible tag (D16) of every installed package,
+  or of those named: `ui 0.1.0` to `0.1.3`, not to `0.2.0`. Shows the
+  list and asks first; `--yes` does not ask.
+- A newer version that is not compatible is only shown; install it on
+  purpose with `pk install ui@0.2.0`.
+- Dependencies that the new versions need newer come along. pk itself
+  comes last; it can replace its own file while it runs, as OpenOS
+  reads a program whole before running it (read in OpenOS 1.8.9,
+  `boot/00_base.lua`).
+
+### search
+
+- `pk search` lists all tested packages (those with a tag), with
+  version, installed version in brackets and description.
+  `pk search <text>` only those whose name or description contains the
+  text.
+- `--ref=main` lists the packages on a branch instead, also untested
+  ones (GitHub API `contents/packages`); `--from` those in a folder or
+  on a disk.
+
+### Notice of updates
+
+- `install`, `search` and `update` ask GitHub for the tags anyway; after
+  them pk says which packages can be updated. `pk list` shows newer
+  versions as known from then (`/etc/pk/latest.cfg`).
+- `pk check` says it on request. `pk check --on` adds the line
+  `pk check --quiet` to `/home/.shrc`, which OpenOS runs at every shell
+  start (read in OpenOS 1.8.9, `/etc/profile.lua`); `--off` removes it.
+  `/home/.shrc` is the user's file, so pk only changes it on request.
+- `--quiet` asks GitHub only once per boot (a mark in `/tmp`, which is
+  empty after each boot) and says nothing if nothing can be updated or
+  GitHub cannot be reached.
 
 ### uninstall
 
@@ -80,8 +118,8 @@ disk, laid out as they are installed:
 /mnt/abc/etc/pk/installed/counter.cfg
 ```
 
-On another computer, insert the disk and type `install` (OpenOS). Two
-kinds of disk:
+On another computer, insert the disk and type `install` (OpenOS). pk,
+ui and counter take about 135 KB. Two kinds of disk:
 
 | | `pk pack /mnt/abc counter` | `pk pack --installer /mnt/abc counter` |
 |---|---|---|

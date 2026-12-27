@@ -1,27 +1,30 @@
 NAME
-  pk - install, remove and pack PKsystems packages
+  pk - install, update, remove, find and pack PKsystems packages
 
 SYNOPSIS
   pk install [--ref=REF] [--from=FOLDER] [PACKAGE[@VERSION]...]
+  pk update [--yes] [PACKAGE...]
   pk uninstall [--deps] [--force] [--yes] PACKAGE...
+  pk search [--ref=REF] [--from=FOLDER] [TEXT]
   pk pack [--installer] [--github] [--ref=REF] [--from=FOLDER]
           TARGET PACKAGE[@VERSION]...
   pk list
+  pk check [--on|--off|--quiet]
 
 DESCRIPTION
   install
     Installs each PACKAGE: its dependencies that are missing first,
     then its files, as its package.cfg lists them. A PACKAGE named here
-    is installed again even if it is installed already. Installed
-    dependencies are kept; one of another version than asked for only
-    gives a warning.
+    is installed again even if it is installed already. An installed
+    dependency that is older than asked for is replaced; one that is
+    newer than fits stays, with a warning.
 
     By default everything comes from GitHub, from tested versions:
     the git tags PACKAGE-vVERSION. PACKAGE@VERSION takes that version,
     PACKAGE alone the newest. Each dependency comes from its newest tag
     that fits the version asked for; without one, from where the
-    package that needs it came from. This asks GitHub's API once per
-    package; GitHub allows 60 such requests per hour.
+    package that needs it came from. pk asks GitHub's API for all tags
+    once per command; GitHub allows 60 such requests per hour.
 
     --ref=REF      instead, everything from this branch or tag, e.g.
                    main for what is not tested yet
@@ -32,6 +35,14 @@ DESCRIPTION
     Without PACKAGE and with --from a packed disk, installs everything
     on the disk, but keeps packages installed in the same or a newer
     version.
+
+  update
+    Installs the newest compatible version of each installed PACKAGE,
+    or of all; dependencies they need newer come along, pk itself last.
+    A newer version that is not compatible is only shown: install it
+    with pk install PACKAGE@VERSION.
+
+    --yes  do not ask
 
   uninstall
     Removes each PACKAGE: deletes its files and the folders below
@@ -44,6 +55,12 @@ DESCRIPTION
              a checkbox menu (Up/Down, Space, Enter, Q). Packages you
              keep there count as installed on purpose from then on.
     --yes    do not ask; with --deps, remove all of them
+
+  search
+    Lists all packages, or those whose name or description contains
+    TEXT, with the installed version in brackets. By default the
+    tested ones (tags); --ref those on a branch, --from those in a
+    folder or on a disk.
 
   pack
     Writes each PACKAGE and all its dependencies to TARGET, e.g. a
@@ -60,13 +77,23 @@ DESCRIPTION
 
   list
     Shows the installed packages and their versions; (auto) marks
-    those that came only as a dependency.
+    those that came only as a dependency. Newer versions are shown as
+    known from the last time pk asked GitHub.
+
+  check
+    Says which packages can be updated.
+
+    --quiet  for the start of the shell: asks GitHub only once per
+             boot, and says nothing if nothing can be updated
+    --on     run pk check --quiet at every shell start (a line in
+             /home/.shrc)
+    --off    remove that line again
 
   What is installed is kept in /etc/pk/installed/, one file per
   package. After installing a library, type reboot: libraries stay
   loaded until then.
 
-  Installing from GitHub needs an internet card.
+  GitHub needs an internet card.
 
 EXAMPLES
   pk install ui-examples
@@ -77,6 +104,12 @@ EXAMPLES
 
   pk install --ref=main counter
     Installs counter and ui as they are on main.
+
+  pk update
+    Updates everything that has a compatible newer version.
+
+  pk search ui
+    Lists ui, ui-examples and all packages that mention ui.
 
   pk uninstall --deps ui-examples
     Removes ui-examples and offers to remove ui too.
