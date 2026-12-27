@@ -146,9 +146,19 @@ An earlier pack is recognised by `etc/pk/installed/`: every file must
 be listed there, or be `.install` or `.pk/pk.lua`. `--yes` adds without
 asking.
 
-If the target is a whole disk, `pack` labels it: by default the first
-package other than pk and its version (`counter 0.1.0`, or `counter +2`
-for more, counting all packages named on the disk), with `--label=<text>` as given; at most 16 characters.
+If the target is a whole disk, `pack` labels it, from the first package
+other than pk, counting all packages named on the disk. It tries these
+in order and keeps the first that the disk takes whole (it reads the
+label back), so it needs not know how long a label may be:
+
+| one package | several |
+|---|---|
+| `PKsystems counter 0.1.0` | `PKsystems counter +2` |
+| `PKsystems counter` | `PK counter +2` |
+| `PK counter 0.1.0` | `PK counter` |
+| `PK counter` | |
+
+`--label=<text>` sets that text instead.
 OpenOS `install` shows the label when it asks, and `install <label>`
 picks that disk (read in OpenOS 1.8.9, `lib/core/install_basics.lua`).
 

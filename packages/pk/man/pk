@@ -83,10 +83,11 @@ DESCRIPTION
 
     --clean        erase the whole disk first (asks; only whole disks)
     --yes          add to an earlier pack without asking
-    --label=LABEL  the label of the disk; by default the first PACKAGE
-                   other than pk and its version, e.g. "counter 0.1.0",
-                   or "counter +2" for more. At most 16 characters. Only
-                   if TARGET is a whole disk, not a folder.
+    --label=LABEL  the label of the disk. By default from the first
+                   PACKAGE other than pk: "PKsystems counter 0.1.0", or
+                   "PKsystems counter +2" for more; shorter forms such
+                   as "PK counter" if the disk takes no longer label.
+                   Only if TARGET is a whole disk, not a folder.
 
   list
     Shows the installed packages and their versions; (auto) marks

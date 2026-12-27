@@ -837,8 +837,13 @@ local function pack(target, specs, source, options)
   -- the label, from all packages named on the disk, those of this
   -- pack first; only on a whole disk, not a folder
   if wholeDisk and proxy.setLabel then
-    local label = options.label
-    if type(label) ~= "string" then
+    -- Tries the labels from the most telling to the shortest and keeps
+    -- the first that the disk takes whole (read back), so pk needs not
+    -- know how long a label may be.
+    local tries
+    if type(options.label) == "string" then
+      tries = {options.label}
+    else
       local shown, has = {}, {}
       local function add(name)
         if not has[name] and disk[name] and not disk[name].auto then
@@ -853,11 +858,27 @@ local function pack(target, specs, source, options)
           if name == "pk" then table.remove(shown, i) break end
         end
       end
-      label = #shown == 1 and (shown[1] .. " " .. tostring(disk[shown[1]].version))
-              or (shown[1] .. " +" .. (#shown - 1))
+      local first = shown[1]
+      if #shown == 1 then
+        local v = tostring(disk[first].version)
+        tries = {"PKsystems " .. first .. " " .. v, "PKsystems " .. first,
+                 "PK " .. first .. " " .. v, "PK " .. first}
+      else
+        local more = " +" .. (#shown - 1)
+        tries = {"PKsystems " .. first .. more, "PK " .. first .. more, "PK " .. first}
+      end
     end
-    label = label:sub(1, 16)
-    if pcall(proxy.setLabel, label) then io.write("label: " .. label .. "\n") end
+    local label
+    for _, try in ipairs(tries) do
+      local ok = pcall(proxy.setLabel, try)
+      local got = ok and proxy.getLabel and proxy.getLabel()
+      if got == try then
+        label = try
+        break
+      end
+      label = got or label   -- what the disk made of it, if no try fits
+    end
+    if label then io.write("label: " .. label .. "\n") end
   end
 
   -- the installer: if asked for, and renewed if the disk has one, so
