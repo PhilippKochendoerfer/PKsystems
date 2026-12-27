@@ -308,6 +308,7 @@ local function tagSource()
 
   return {
     label = "GitHub, tested versions (tags)",
+    from = function(name) return refOf[name] and ("GitHub tag " .. refOf[name]) end,
     read = get,
     names = function()
       local index, reason = tagIndex()
@@ -438,11 +439,12 @@ end
 -- may give an installed record to use instead of asking the source; it
 -- is marked kept = true. want, exact and parent go to source.package:
 -- the version asked for, whether exactly, and who needs the package.
-local function collect(name, source, order, seen, path, kept, want, exact, parent)
+local function collect(name, source, order, seen, path, kept, want, exact, parent, quiet)
+  local function say(text) if not quiet then io.stderr:write(text .. "\n") end end
   if seen[name] then return true end
   if path[name] then
-    io.stderr:write(name .. ": dependency loop\n")
-    return false
+    say(name .. ": dependency loop")
+    return false, "dependency loop"
   end
   local have = kept and kept(name, want)
   if have then
@@ -453,13 +455,14 @@ local function collect(name, source, order, seen, path, kept, want, exact, paren
   path[name] = true
   local cfg, reason = source.package(name, want, exact, parent)
   if not cfg then
-    io.stderr:write(name .. ": no package (" .. tostring(reason) .. ")\n")
-    return false
+    say(name .. ": no package (" .. tostring(reason) .. ")")
+    return false, reason
   end
   for _, dep in ipairs(sortedKeys(cfg.depends or {})) do
-    if not collect(dep, source, order, seen, path, kept, cfg.depends[dep], false, name) then
-      io.stderr:write(name .. ": dependency " .. dep .. " failed\n")
-      return false
+    local ok, why = collect(dep, source, order, seen, path, kept, cfg.depends[dep], false, name, quiet)
+    if not ok then
+      say(name .. ": dependency " .. dep .. " failed")
+      return false, why
     end
   end
   path[name] = nil
@@ -914,27 +917,31 @@ local function pack(target, specs, source, options)
     -- the disk holds it. It is renewed with every pack.
     if not disk.pk or disk.pk.offered then
       local order, seen = {}, {}
-      if collect("pk", source, order, seen, {}) then
+      local ok, why = collect("pk", source, order, seen, {}, nil, nil, false, nil, true)
+      if ok then
         for _, cfg in ipairs(order) do
           if cfg.name == "pk" and copy(cfg, source, root, false) then
             local record = loadRecords(root).pk
             record.offered = true
             saveRecord(root, record)
-            io.write("pk " .. tostring(cfg.version) .. " (offered)\n")
+            io.write("pk " .. tostring(cfg.version) .. " (offered, from "
+                     .. (source.from and source.from("pk") or source.label) .. ")\n")
           end
         end
+      else
+        io.write("pk not offered: not found in " .. source.label .. " (" .. tostring(why) .. ")\n")
       end
       disk = loadRecords(root)
     end
     -- The installer is the pk on the disk, if any; else the one running.
     -- Its version goes along, so that a newer installed pk can take over.
-    local self, version
+    local self, version, origin
     if disk.pk then
-      self, version = fs.concat(root, "/usr/bin/pk.lua"), disk.pk.version
+      self, version, origin = fs.concat(root, "/usr/bin/pk.lua"), disk.pk.version, "the pk on the disk"
     else
       self = os.getenv("_")
       if not (self and self:match("pk%.lua$")) then self = "/usr/bin/pk.lua" end
-      version = (loadRecords("/").pk or {}).version
+      version, origin = (loadRecords("/").pk or {}).version, "the pk running here"
     end
     local code = readFile(self)
     if not code or not writeFile(fs.concat(root, ".pk/pk.lua"), code)
@@ -943,7 +950,7 @@ local function pack(target, specs, source, options)
       io.stderr:write("writing the installer failed\n")
       return 1
     end
-    io.write("installer: pk " .. tostring(version or "(version unknown)") .. "\n")
+    io.write("installer: pk " .. tostring(version or "(version unknown)") .. " (" .. origin .. ")\n")
   end
   io.write("Done. On the other computer, insert the disk and type install.\n")
   return 0

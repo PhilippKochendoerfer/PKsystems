@@ -166,7 +166,10 @@ pk itself is installed only if someone picks it. Packed by name
 (`pk pack --installer /mnt/abc pk counter`), it is picked in the menu
 to begin with. With `--installer` alone it is still on the disk, as
 `(optional: the package manager)`, but not picked: from outside one
-cannot see that the disk holds it.
+cannot see that the disk holds it. The offered pk comes from the same
+source as the packages: this computer, GitHub tags (`--github`), a
+branch (`--ref`) or a folder (`--from`); `pack` prints which pk it puts
+on the disk and where it came from.
 
 By default `pack` takes the packages from this computer, so they must
 be installed. `--github` (or a `name@version`) takes them from GitHub
