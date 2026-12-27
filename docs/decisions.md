@@ -175,3 +175,13 @@ available in game, as OpenOS does for its own programs.
 Why: themes can be combined (a base theme plus additions), theme
 packages never overwrite each other, and switching a theme means
 editing one line.
+
+## D25 Versions change only when merged to main
+2026-12-27. Adds to D16.
+- A package's version in `package.cfg` is raised only in the change
+  that is merged to main, once per merge. Work branches keep the
+  version they started from.
+- Merges to main are squash merges, so main gets one commit per change.
+Why: main holds only finished states, each merge is one version, and
+the tag `<package>-v<version>` of a tested state names exactly one
+state of main.
