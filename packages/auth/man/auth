@@ -3,11 +3,7 @@ NAME
 
 SYNOPSIS
   auth new [--at=NAME] [ACCOUNT]
-  auth server
-  auth serve [on [--name=NAME]|off]
-  auth list
-  auth remove ACCOUNT
-  auth reset ACCOUNT
+  auth server [--at=NAME]
   login [--at=NAME] [--once|--stay] [ACCOUNT]
   logout [--at=NAME]
   whoami [--at=NAME]
@@ -26,6 +22,9 @@ SECURITY
   Type your password only into login, passwd and auth.
 
 DESCRIPTION
+  This package is for every computer. The auth server itself is in
+  package auth-server: see man auth-server.
+
   An auth server knows which computer belongs to which account. A
   service such as dns asks it "who is the computer that sent this?"
   and gets the account name. The address of a network card is set by
@@ -39,18 +38,6 @@ DESCRIPTION
   server
     Shows which auth server is used: the one on this computer, the
     one set in /etc/pk/auth.cfg, or the only one that answers.
-
-  serve on|off
-    Runs the auth server on this computer: on starts it now and at
-    every boot (rc authd), off stops it and removes it from boot.
-    Without on or off, shows whether it runs. --name=NAME gives the
-    server a name (default pksystems), needed only to choose between
-    several servers (--at=NAME). Later, with dns, the name of a server
-    will be its dns name.
-
-  list, remove, reset
-    On the auth server only: lists the accounts, removes one, sets a
-    new password for one.
 
   login
     Logs this computer in. Asks whether to stay logged in: yes (the
@@ -70,17 +57,11 @@ DESCRIPTION
 
 FILES
   /etc/pk/auth.cfg
-    Settings, a Lua table. On a client: server = "ADDRESS" (always use
-    this server), realm = "NAME" (the server of this name, when several
-    answer). On the server: name = "NAME" (default "pksystems"),
-    create = "onsite" (accounts only on the server itself).
-  /etc/pk/auth/accounts.cfg
-    The accounts, on the server. Passwords are stored as SHA-256 with
-    a salt.
+    Settings, a Lua table: server = "ADDRESS" (always use this
+    server), realm = "NAME" (the server of this name, when several
+    answer).
 
 EXAMPLES
-  auth serve on
-    Makes this computer the auth server.
   auth new
     Creates an account for you.
   login

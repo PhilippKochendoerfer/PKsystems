@@ -163,6 +163,26 @@ function auth.readPassword(prompt)
   return (line:gsub("[\r\n]+$", "")), player
 end
 
+-- Reads a new password twice. Returns it and the player who pressed
+-- Enter, or nil and why ("cancelled", "the passwords differ",
+-- "empty password").
+function auth.readNewPassword()
+  local password, player = auth.readPassword("New password: ")
+  if not password then
+    return nil, "cancelled"
+  end
+  io.write("\n")
+  local again = auth.readPassword("Repeat it: ")
+  io.write("\n")
+  if again ~= password then
+    return nil, "the passwords differ"
+  end
+  if password == "" then
+    return nil, "empty password"
+  end
+  return password, player
+end
+
 -- A text for a reason from the server.
 local REASONS = {
   noserver = "no auth server answers",
