@@ -3,7 +3,7 @@
 The package manager of PKsystems: installs, updates, removes, finds and
 packs packages of this repository on an OpenComputers machine (#11).
 
-Version 0.1.1 (in development). Needs OpenOS; an internet card for GitHub. In game:
+Version 0.1.1. Needs OpenOS; an internet card for GitHub. In game:
 `man pk`.
 
 - [First install](#first-install)
