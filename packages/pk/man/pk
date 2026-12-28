@@ -1,0 +1,142 @@
+NAME
+  pk - install, update, remove, find and pack PKsystems packages
+
+SYNOPSIS
+  pk install [--ref=REF] [--from=FOLDER] [PACKAGE[@VERSION]...]
+  pk update [--stable] [--yes] [PACKAGE...]
+  pk uninstall [--deps] [--force] [--yes] PACKAGE...
+  pk search [--ref=REF] [--from=FOLDER] [TEXT]
+  pk pack [--installer] [--label=LABEL] [--clean] [--yes] [--github]
+          [--ref=REF] [--from=FOLDER] TARGET PACKAGE[@VERSION]...
+  pk list
+  pk check [--on|--off|--quiet]
+
+DESCRIPTION
+  install
+    Installs each PACKAGE: its dependencies that are missing first,
+    then its files, as its package.cfg lists them. A PACKAGE named here
+    is installed again even if it is installed already. An installed
+    dependency that is older than asked for is replaced; one that is
+    newer than fits stays, with a warning.
+
+    By default everything comes from GitHub, from tested versions:
+    the git tags PACKAGE-vVERSION. PACKAGE@VERSION takes that version,
+    PACKAGE alone the newest. Each dependency comes from its newest tag
+    that fits the version asked for; without one, from where the
+    package that needs it came from. pk asks GitHub's API for all tags
+    once per command; GitHub allows 60 such requests per hour.
+
+    --ref=REF      instead, everything from this branch or tag, e.g.
+                   main for what is not tested yet
+    --from=FOLDER  a local folder instead of GitHub: either one folder
+                   per package, like the repository's packages/, or a
+                   disk written by pk pack
+
+    Without PACKAGE and with --from a packed disk, installs the packages
+    that were named when packing; if there are several, pick them in a
+    checkbox menu. Their dependencies come along as needed. Packages
+    installed in the same or a newer version are not picked to begin
+    with. --yes: no menu, all that are not installed yet.
+
+  update
+    Installs the newest compatible version of each installed PACKAGE,
+    or of all; dependencies they need newer come along, pk itself last.
+    A newer version that is not compatible is only shown: install it
+    with pk install PACKAGE@VERSION.
+
+    --stable  instead, replace each development version (like
+              0.1.3-dev.2, from a work branch) with the newest tested
+              version of its line: 0.1.3 if tagged, else e.g. 0.1.2
+    --yes     do not ask
+
+  uninstall
+    Removes each PACKAGE: deletes its files and the folders below
+    /usr/lib/pk, /usr/share/pk and /etc/pk that become empty. Refuses
+    if another installed package depends on it.
+
+    --force  remove it even so
+    --deps   also offer to remove packages that came only as a
+             dependency and that nothing needs any more; pick them in
+             a checkbox menu (Up/Down, Space, Enter, Q). Packages you
+             keep there count as installed on purpose from then on.
+    --yes    do not ask; with --deps, remove all of them
+
+  search
+    Lists all packages, or those whose name or description contains
+    TEXT, with the installed version in brackets. By default the
+    tested ones (tags); --ref those on a branch, --from those in a
+    folder or on a disk.
+
+  pack
+    Writes each PACKAGE and all its dependencies to TARGET, e.g. a
+    disk, laid out as installed. On another computer, OpenOS install
+    then copies the disk as it is; pk is not needed there. By default
+    the packages are taken from this computer, so they must be
+    installed. --github (or a PACKAGE@VERSION) takes them from GitHub
+    tags as install does; --ref or --from as for install.
+
+    --installer  also put pk on the disk as installer: install then
+                 lets pk install the packages, without overwriting
+                 newer versions. pk itself is offered in the menu, but
+                 picked to begin with only if pk is one of the PACKAGEs. If the computer has a newer pk
+                 installed, that one does the installing.
+    If TARGET holds an earlier pack, pk asks and adds to it: packages
+    of the same name are replaced, others stay; an installer on it is
+    renewed. If TARGET holds other files, pk refuses, as OpenOS install
+    would copy them too.
+
+    --clean        erase the whole disk first (asks; only whole disks)
+    --yes          add to an earlier pack without asking
+    --label=LABEL  the label of the disk. By default from the first
+                   PACKAGE other than pk: "PKsystems counter 0.1.0", or
+                   "PKsystems counter +2" for more; shorter forms such
+                   as "PK counter" if the disk takes no longer label.
+                   Only if TARGET is a whole disk, not a folder.
+
+  list
+    Shows the installed packages and their versions; (auto) marks
+    those that came only as a dependency, (dev) development versions. Newer versions are shown as
+    known from the last time pk asked GitHub.
+
+  check
+    Says which packages can be updated.
+
+    --quiet  for the start of the shell: asks GitHub only once per
+             boot, and says nothing if nothing can be updated
+    --on     run pk check --quiet at every shell start (a line in
+             /home/.shrc)
+    --off    remove that line again
+
+  Development versions (VERSION-dev.N, from work branches) are not
+  tested; install, update and pack warn about them.
+
+  What is installed is kept in /etc/pk/installed/, one file per
+  package. After installing a library, type reboot: libraries stay
+  loaded until then.
+
+  GitHub needs an internet card.
+
+EXAMPLES
+  pk install ui-examples
+    Installs ui-examples and, first, ui.
+
+  pk install counter@0.1.0
+    Installs counter 0.1.0 and the newest ui that fits it.
+
+  pk install --ref=main counter
+    Installs counter and ui as they are on main.
+
+  pk update
+    Updates everything that has a compatible newer version.
+
+  pk search ui
+    Lists ui, ui-examples and all packages that mention ui.
+
+  pk uninstall --deps ui-examples
+    Removes ui-examples and offers to remove ui too.
+
+  pk pack /mnt/abc counter
+    Writes counter and ui to the disk at /mnt/abc. Elsewhere: install.
+
+  pk pack --installer /mnt/abc pk counter
+    The same, plus pk, and pk does the installing.
