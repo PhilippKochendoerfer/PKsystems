@@ -11,3 +11,6 @@ desktop.ini
 
 # Cache of tools/render (the font of OpenComputers)
 /tools/render/.cache/
+
+# Python caches
+__pycache__/
