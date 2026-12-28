@@ -35,9 +35,9 @@ On every computer:
 ```sh
 pk install auth
 auth new           # create your account: a password, twice
-login              # this computer is yours until logout
-whoami
-login --once       # on a shared computer: for 5 minutes only
+login              # asks: stay logged in on this computer? [Y/n]
+whoami             #   yes: until logout; no: 5 minutes (shared computers)
+login --once       # or --stay: answer the question in advance
 logout
 passwd
 ```

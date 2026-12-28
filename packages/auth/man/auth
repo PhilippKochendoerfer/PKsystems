@@ -8,7 +8,7 @@ SYNOPSIS
   auth list
   auth remove ACCOUNT
   auth reset ACCOUNT
-  login [--once] [ACCOUNT]
+  login [--once|--stay] [ACCOUNT]
   logout
   whoami
   passwd
@@ -47,9 +47,9 @@ DESCRIPTION
     new password for one.
 
   login
-    Logs this computer in: from now on it counts as your account,
-    until logout. --once logs in for 5 minutes only, e.g. on a shared
-    computer. The account is your Minecraft name from the Enter key,
+    Logs this computer in. Asks whether to stay logged in: yes (the
+    default) until logout, no for 5 minutes only, e.g. on a shared
+    computer. --stay and --once answer that question. The account is your Minecraft name from the Enter key,
     or ACCOUNT.
 
   logout

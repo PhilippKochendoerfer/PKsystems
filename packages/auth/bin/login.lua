@@ -16,7 +16,22 @@ if not name then
   name = io.read()
 end
 
-local permanent = not options.once
+-- Stay logged in? Asked unless --once or --stay says it. Default: yes,
+-- as most computers belong to one player.
+local permanent
+if options.once then
+  permanent = false
+elseif options.stay then
+  permanent = true
+else
+  io.write("Stay logged in on this computer? [Y/n] ")
+  local answer = io.read()
+  if not answer then
+    os.exit(1)
+  end
+  permanent = not answer:lower():match("^%s*n")
+end
+
 local account, reason = auth.login(name, password, permanent)
 if not account then
   io.stderr:write("login: " .. auth.explain(reason) .. "\n")

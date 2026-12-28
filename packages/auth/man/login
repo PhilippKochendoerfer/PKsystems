@@ -2,8 +2,12 @@ NAME
   login - log this computer in to an account
 
 SYNOPSIS
-  login [--once] [ACCOUNT]
+  login [--once|--stay] [ACCOUNT]
 
 DESCRIPTION
+  Asks for the password, then whether to stay logged in on this
+  computer (default yes: until logout). No: for 5 minutes only, e.g. on
+  a shared computer. --once and --stay answer that question.
+
   Part of PKsystems accounts. Not security; never use a real password.
   See: man auth
