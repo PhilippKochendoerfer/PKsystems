@@ -1,9 +1,12 @@
 NAME
-  logout - this computer no longer belongs to an account
+  logout - end the login of this computer
 
 SYNOPSIS
   logout
 
 DESCRIPTION
+  After login --once, ends only that short login; a permanent login
+  underneath stays. Otherwise ends the permanent login.
+
   Part of PKsystems accounts. Not security; never use a real password.
   See: man auth

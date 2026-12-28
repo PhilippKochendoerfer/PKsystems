@@ -59,7 +59,8 @@ DESCRIPTION
     your Minecraft name from the Enter key, or ACCOUNT.
 
   logout
-    This computer no longer belongs to an account.
+    Ends the login of this computer. After login --once only that
+    short login: a permanent one underneath (e.g. the owner's) stays.
 
   whoami
     The account this computer is logged in as.

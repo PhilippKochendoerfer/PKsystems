@@ -150,12 +150,10 @@ end
 -- ----------------------------------------------------------- questions
 
 -- The account an address belongs to right now, or nil.
--- Permanent trust first, then a grant that has not ended.
+-- A grant that has not ended first (it covers permanent trust for its
+-- time, e.g. Bob for 5 minutes at Alice's computer), then permanent
+-- trust.
 function server:who(address, now)
-  local name = self.trusted[address]
-  if name then
-    return name
-  end
   local grant = self.grants[address]
   if grant then
     if now < grant.ends then
@@ -163,7 +161,7 @@ function server:who(address, now)
     end
     self.grants[address] = nil
   end
-  return nil
+  return self.trusted[address]
 end
 
 -- ----------------------------------------------------------- network
@@ -204,24 +202,28 @@ function handlers.login(self, sender, m, now)
     self:trust(sender, name)
     self.save(self.data)
   else
-    if self.trusted[sender] and self.trusted[sender] ~= name then
-      self:untrust(sender)
-      self.save(self.data)
-    end
+    -- covers permanent trust for its time, does not remove it
     self.grants[sender] = { account = name, ends = now + protocol.GRANT }
   end
   return { "ok", name }
 end
 
--- logout -> ok   (this address no longer belongs to anyone)
-function handlers.logout(self, sender)
-  local changed = self.trusted[sender] ~= nil
+-- logout -> ok, account that was logged out (nil: none)
+-- Ends a grant if there is one (Bob leaves Alice's computer, which is
+-- Alice's again); otherwise ends permanent trust.
+function handlers.logout(self, sender, m, now)
+  local grant = self.grants[sender]
+  if grant and now < grant.ends then
+    self.grants[sender] = nil
+    return { "ok", grant.account }
+  end
   self.grants[sender] = nil
-  self:untrust(sender)
-  if changed then
+  local name = self.trusted[sender]
+  if name then
+    self:untrust(sender)
     self.save(self.data)
   end
-  return { "ok" }
+  return { "ok", name }
 end
 
 -- passwd, old password, new password -> ok  /  err, why

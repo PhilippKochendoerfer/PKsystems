@@ -65,8 +65,10 @@ missing.
   OpenComputers master-MC1.12, `server/component/NetworkCard.scala`).
   So the auth server keeps which address belongs to which account, and
   a service asks it "who is address X?".
-- `login` adds this computer's address to the account. Another login
-  on the same computer replaces it: an address belongs to one account.
+- `login` adds this computer's address to the account; an address
+  belongs to one account. A short login (`--once`) covers a permanent
+  one for its 5 minutes only: Bob at Alice's computer, then it is
+  Alice's again. `logout` ends the short one first.
 - The server finds itself: a client sends a broadcast on port 54 and
   takes the only server that answers. With several, set `realm` or
   `server` in `/etc/pk/auth.cfg` (D26).
