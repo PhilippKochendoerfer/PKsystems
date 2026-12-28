@@ -1,0 +1,47 @@
+# PKsystems
+
+Graphical programs and a package manager for
+[OpenComputers](https://github.com/MightyPirates/OpenComputers) 1.8.8 on
+Minecraft 1.12.2, running on OpenOS. Named after a fictional company.
+
+## Quick start
+
+On an OpenComputers computer with OpenOS and an internet card:
+
+```sh
+wget -f https://raw.githubusercontent.com/PhilippKochendoerfer/PKsystems/main/packages/pk/pk.lua /tmp/pk.lua
+/tmp/pk.lua install pk
+pk install counter
+counter
+```
+
+The first two lines install `pk`, the package manager. `pk` then
+installs `counter` and the `ui` library it needs. Without an internet
+card, packages come on a disk: insert it and type `install`.
+
+## Packages
+
+| Package | What it is |
+|---|---|
+| [pk](packages/pk/README.md) | The package manager: install, update, remove, search, pack onto disks |
+| [ui](packages/ui/README.md) | Library for graphical programs: layouts, text, buttons, themes |
+| [counter](packages/counter/README.md) | The smallest program for `ui`, a "hello world" |
+| [ui-examples](packages/ui-examples/README.md) | Example programs that show what `ui` can do |
+
+`pk search` lists them in game. In game, `man <program>` explains a
+program, e.g. `man pk`.
+
+Only tested states are installed by default: they carry a git tag
+`<package>-v<version>`.
+
+## For developers
+
+- [docs/decisions.md](docs/decisions.md): what currently applies, e.g.
+  the package format and where files go.
+- [docs/opencomputers-costs.md](docs/opencomputers-costs.md): what
+  drawing costs on the GPU.
+- Ideas and open questions are
+  [issues](https://github.com/PhilippKochendoerfer/PKsystems/issues)
+  labeled `idea` or `question`.
+- Each package lives in its own folder under [packages/](packages/),
+  with a `package.cfg`, a README and, for programs, a man page.
