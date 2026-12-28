@@ -4,6 +4,8 @@ Graphical programs and a package manager for
 [OpenComputers](https://github.com/MightyPirates/OpenComputers) 1.8.8 on
 Minecraft 1.12.2, running on OpenOS. Named after a fictional company.
 
+![ui-website, an example program built with the ui library](packages/ui-examples/docs/website.png)
+
 ## Quick start
 
 On an OpenComputers computer with OpenOS and an internet card:
@@ -45,3 +47,5 @@ Only tested states are installed by default: they carry a git tag
   labeled `idea` or `question`.
 - Each package lives in its own folder under [packages/](packages/),
   with a `package.cfg`, a README and, for programs, a man page.
+- [tools/render](tools/render/README.md) makes the pictures in the
+  documentation from the programs themselves.
