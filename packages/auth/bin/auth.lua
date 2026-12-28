@@ -70,6 +70,28 @@ if command == "new" then
 elseif command == "serve" then
   local what = args[2]
   if what == "on" then
+    if type(options.name) == "string" then
+      -- the server's name, kept in /etc/pk/auth.cfg with the other settings
+      local valid = options.name:match("^[a-z][a-z0-9%-]*$") and #options.name <= 32
+      if not valid then
+        fail("names use a-z, 0-9 and -, start with a letter, at most 32 characters")
+      end
+      local serialization = require("serialization")
+      local config = {}
+      local file = io.open(auth.CONFIG)
+      if file then
+        config = serialization.unserialize(file:read("*a")) or {}
+        file:close()
+      end
+      config.name = options.name
+      require("filesystem").makeDirectory(require("filesystem").path(auth.CONFIG))
+      file = assert(io.open(auth.CONFIG, "w"))
+      file:write(serialization.serialize(config))
+      file:close()
+      if server.running then
+        shell.execute("rc authd stop") -- start reads the new name
+      end
+    end
     if not enabled() then
       shell.execute("rc authd enable")
     end
@@ -136,6 +158,7 @@ else
   print("       --at=NAME                which auth server, when several answer")
   print("       auth server              which auth server is used")
   print("       auth serve [on|off]      run the auth server here")
+  print("       auth serve on --name=NAME   ... with this name (default pksystems)")
   print("       auth list                accounts (on the server)")
   print("       auth remove|reset ACCOUNT  (on the server)")
   print("       login, logout, whoami, passwd")

@@ -4,7 +4,7 @@ NAME
 SYNOPSIS
   auth new [--at=NAME] [ACCOUNT]
   auth server
-  auth serve [on|off]
+  auth serve [on [--name=NAME]|off]
   auth list
   auth remove ACCOUNT
   auth reset ACCOUNT
@@ -43,7 +43,10 @@ DESCRIPTION
   serve on|off
     Runs the auth server on this computer: on starts it now and at
     every boot (rc authd), off stops it and removes it from boot.
-    Without on or off, shows whether it runs.
+    Without on or off, shows whether it runs. --name=NAME gives the
+    server a name (default pksystems), needed only to choose between
+    several servers (--at=NAME). Later, with dns, the name of a server
+    will be its dns name.
 
   list, remove, reset
     On the auth server only: lists the accounts, removes one, sets a

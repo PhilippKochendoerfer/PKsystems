@@ -28,7 +28,12 @@ On the computer that is to be the auth server:
 ```sh
 pk install auth
 auth serve on      # starts it now and at every boot
+auth serve on --name=amt   # the same, with a name (default pksystems)
 ```
+
+The name only matters when several auth servers answer: then clients
+choose one with `--at=NAME`. Later, with dns, a server's name will be
+its dns name.
 
 On every computer:
 
