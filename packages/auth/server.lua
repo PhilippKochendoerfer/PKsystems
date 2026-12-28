@@ -56,7 +56,7 @@ function server:checkPassword(account, password)
 end
 
 function server:setPassword(account, password)
-  account.salt = hex(self.random(8))
+  account.salt = hex(self.random(16))
   account.hash = self:passwordHash(account.salt, password)
 end
 

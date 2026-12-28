@@ -214,8 +214,22 @@ end
 -- answered, so a program can show where it logged in. Nothing here asks
 -- or prints anything: it works in programs without a shell.
 
--- Creates an account. Relies on honesty: the name is not checked.
+-- Creates an account. Over the network it relies on honesty: the name
+-- is not checked. On the server itself it is created directly, marked
+-- checked, also when the server allows accounts only there
+-- (create = "onsite").
 function auth.new(name, password, at)
+  local server, reason, servers = auth.server(at)
+  if not server then
+    return nil, reason, servers
+  end
+  if server.here then
+    local created, why = localServer():create(name, password, true)
+    if not created then
+      return nil, why
+    end
+    return created, server
+  end
   return result(auth.request(at, "new", name, password))
 end
 

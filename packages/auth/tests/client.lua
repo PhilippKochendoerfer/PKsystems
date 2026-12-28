@@ -60,6 +60,18 @@ test("new, login, whoami, who, passwd, logout", function()
   eq(auth.whoami(), nil, "grant ended")
 end)
 
+test("on the server itself, accounts are created directly and checked", function()
+  local saved = server.running
+  server.running = server.new({
+    name = "amt", create = "onsite", hash = sha256.hex,
+    random = function(k) return ("x"):rep(k) end,
+  })
+  eq(auth.new("PK_Builder", "pw"), "pk_builder", "also with create = onsite")
+  ok(server.running.data.accounts.pk_builder.checked)
+  eq(#server.running.data.accounts.pk_builder.salt, 32, "16 bytes of salt")
+  server.running = saved
+end)
+
 test("reasons have a text", function()
   eq(auth.explain("wrong"), "wrong password")
   eq(auth.explain("something"), "something")
