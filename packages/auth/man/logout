@@ -1,0 +1,9 @@
+NAME
+  logout - this computer no longer belongs to an account
+
+SYNOPSIS
+  logout
+
+DESCRIPTION
+  Part of PKsystems accounts. Not security; never use a real password.
+  See: man auth

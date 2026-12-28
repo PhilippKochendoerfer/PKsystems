@@ -1,0 +1,9 @@
+NAME
+  login - log this computer in to an account
+
+SYNOPSIS
+  login [--once] [ACCOUNT]
+
+DESCRIPTION
+  Part of PKsystems accounts. Not security; never use a real password.
+  See: man auth

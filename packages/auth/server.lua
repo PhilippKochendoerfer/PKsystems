@@ -33,7 +33,9 @@ function server.new(options)
   s.random = options.random
   s.hash = options.hash
   s.save = options.save or function() end
-  s.create_anywhere = options.create == "anywhere"
+  -- Version 1: accounts from any computer, relying on honesty (D6);
+  -- create = "onsite" allows them only on this computer.
+  s.create_anywhere = options.create ~= "onsite"
   s.grants = {}   -- address -> { account = name, ends = time }, memory only
   s.trusted = {}  -- address -> account name, built from data
   for name, account in pairs(s.data.accounts) do
@@ -242,7 +244,8 @@ function handlers.passwd(self, sender, m, now)
 end
 
 -- new, account, password -> ok, account  /  err, why
--- Only with create = "anywhere"; normally accounts are made on site.
+-- Refused with create = "onsite". The name is the one the client sends:
+-- it relies on honesty.
 function handlers.new(self, sender, m)
   if not self.create_anywhere then
     return { "err", "on site only" }

@@ -1,0 +1,105 @@
+# auth
+
+Accounts for PKsystems: one login for all services (#44). An auth
+server knows which computer belongs to which account; services such as
+dns ask it who sent a message.
+
+Version 0.1.0 (in development). Needs OpenOS and a network card; the
+server and a client on the same computer also work without one. In
+game: `man auth`.
+
+> **Not security.** Accounts make services easier to use and prevent
+> mistakes; they do not stop a player who wants to get around them
+> (D6). **Accounts rely on honesty:** anyone can create one with any
+> name. The admin of the auth server can read and change everything.
+> **Never use a real password**, one you use anywhere outside this game.
+
+- [Use](#use)
+- [How it works](#how-it-works)
+- [Access](#access)
+- [Files](#files)
+- [For programs](#for-programs)
+- [Not yet](#not-yet)
+
+## Use
+
+On the computer that is to be the auth server:
+
+```sh
+pk install auth
+auth serve on      # starts it now and at every boot
+```
+
+On every computer:
+
+```sh
+pk install auth
+auth new           # create your account: a password, twice
+login              # this computer is yours until logout
+whoami
+login --once       # on a shared computer: for 5 minutes only
+logout
+passwd
+```
+
+The account name is your Minecraft name, taken from the Enter key you
+press (`auth new NAME` and `login NAME` if the server does not pass
+player names on).
+
+Before `pk uninstall auth` on the server, type `auth serve off`;
+otherwise OpenOS reports at every boot that `/etc/rc.d/authd.lua` is
+missing.
+
+## How it works
+
+- The sender address of a network message is the address of the
+  sending card, set by the game; programs cannot choose it (read in
+  OpenComputers master-MC1.12, `server/component/NetworkCard.scala`).
+  So the auth server keeps which address belongs to which account, and
+  a service asks it "who is address X?".
+- `login` adds this computer's address to the account. Another login
+  on the same computer replaces it: an address belongs to one account.
+- The server finds itself: a client sends a broadcast on port 54 and
+  takes the only server that answers. With several, set `realm` or
+  `server` in `/etc/pk/auth.cfg` (D26).
+- When the auth server runs on the same computer, the library asks it
+  directly, without the network.
+- The server is an OpenOS rc service, `/etc/rc.d/authd.lua`;
+  `auth serve on` runs `rc authd enable` and `rc authd start`.
+
+Tested on the PC (server logic, `python tools/net/net.py auth`); not
+yet in Ocelot or in game.
+
+## Access
+
+What each part does, honestly:
+
+| | does | does not |
+|---|---|---|
+| account name | the Minecraft name from the Enter key | prove anything: a program can fake key presses (`computer.pushSignal`) |
+| password | sent once to the server, directly (other cards do not see it); stored as SHA-256 with a salt | resist an admin or a weak password |
+| login | makes this computer count as you | tell programs apart: every program on it counts as you |
+
+## Files
+
+| Path | What |
+|---|---|
+| `/etc/pk/auth.cfg` | settings: `server`, `realm` (client); `name`, `create` (server) |
+| `/etc/pk/auth/accounts.cfg` | the accounts, on the server |
+
+## For programs
+
+```lua
+local auth = require("pk.auth")
+local name, reason = auth.who(address)   -- whose computer sent this?
+local me = auth.whoami()
+```
+
+Errors are `nil` and a reason (`"noserver"`, `"timeout"`, `"unknown"`,
+...); `auth.explain(reason)` gives a text. Answers of `who` are kept
+for 30 seconds.
+
+## Not yet
+
+Accounts only on site, a kiosk, a warning about a fake server (#45),
+cards and passkeys (#43): see #44.

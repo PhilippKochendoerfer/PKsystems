@@ -1,0 +1,9 @@
+NAME
+  whoami - the account this computer is logged in as
+
+SYNOPSIS
+  whoami
+
+DESCRIPTION
+  Part of PKsystems accounts. Not security; never use a real password.
+  See: man auth

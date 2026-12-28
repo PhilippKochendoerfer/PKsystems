@@ -12,6 +12,7 @@ the repository; `require("pk.x")` loads /usr/lib/pk/x.lua.
 A test file calls:
     test("what it checks", function() ... end)
     eq(actual, expected[, what])     ok(value[, what])
+    provide("component", fake)       stand in for an OpenOS module
 
 Needs Python 3 with lupa (Lua for Python):  pip install lupa
 """
@@ -52,6 +53,11 @@ require = function(name)
   local chunk = assert(loadfile(real))
   loaded[name] = chunk(name) or true
   return loaded[name]
+end
+
+-- A test can stand in for an OpenOS module: provide("component", {...})
+function provide(name, value)
+  loaded[name] = value
 end
 
 local function show(v)
