@@ -110,6 +110,11 @@ DESCRIPTION
   Development versions (VERSION-dev.N, from work branches) are not
   tested; install, update and pack warn about them.
 
+  A package file /etc/rc.d/NAME.lua is an OpenOS rc service. pk never
+  turns one on; it says how (rc NAME enable; rc NAME start). Before
+  removing such a file, pk stops the service and turns it off. After
+  updating a service that is on, type reboot.
+
   What is installed is kept in /etc/pk/installed/, one file per
   package. After installing a library, type reboot: libraries stay
   loaded until then.

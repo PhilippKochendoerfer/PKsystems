@@ -3,7 +3,7 @@
 The package manager of PKsystems: installs, updates, removes, finds and
 packs packages of this repository on an OpenComputers machine (#11).
 
-Version 0.1.0. Needs OpenOS; an internet card for GitHub. In game:
+Version 0.1.1 (in development). Needs OpenOS; an internet card for GitHub. In game:
 `man pk`.
 
 - [First install](#first-install)
@@ -12,6 +12,7 @@ Version 0.1.0. Needs OpenOS; an internet card for GitHub. In game:
 - [install](#install) · [update](#update) · [uninstall](#uninstall) ·
   [search](#search) · [list and check](#list-and-check)
 - [pack: packages on a disk](#pack-packages-on-a-disk)
+- [Services](#services)
 - [Development versions](#development-versions)
 - [What is installed](#what-is-installed)
 
@@ -213,6 +214,25 @@ label back), so it needs not know how long a label may be:
 `--label=<text>` sets that text instead. OpenOS `install` shows the
 label when it asks, and `install <label>` picks that disk (read in
 OpenOS 1.8.9, `lib/core/install_basics.lua`).
+
+## Services
+
+A package file `/etc/rc.d/<name>.lua` is an OpenOS rc service: it can
+start at every boot (read in OpenOS 1.8.9, `bin/rc.lua`).
+
+- pk **never turns a service on.** One package may serve clients and
+  servers alike, so after installing pk only says how:
+  `rc <name> enable; rc <name> start`, or the package's own command
+  (e.g. `auth serve on`).
+- **Before removing a service file** (uninstall, or an update whose new
+  version no longer has it), pk stops the service and turns it off
+  (`rc <name> disable`). Otherwise OpenOS would report at every boot
+  that the file is missing.
+- **After updating a service that is on**, pk asks for a reboot:
+  OpenOS's `rc` and `require` keep the old code until then, so a
+  restart alone would run the old version.
+- `rc <name> enable` and `disable` rewrite `/etc/rc.cfg`; comments in
+  it are lost (OpenOS behaviour).
 
 ## Development versions
 

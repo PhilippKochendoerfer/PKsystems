@@ -27,6 +27,11 @@
 --            the packages named when packing in a checkbox menu (not
 --            those installed in the same or a newer version); --yes
 --            takes them without asking.
+-- services   a file /etc/rc.d/<name>.lua is an OpenOS rc service. pk
+--            never turns one on, it says how; before removing its file
+--            (uninstall, or an update that drops it) pk stops it and
+--            turns it off; after updating one that is on it asks for a
+--            reboot.
 -- uninstall  deletes the files of each package. Refuses if another
 --            installed package depends on it, unless --force. With --deps
 --            it offers to remove dependencies that nothing needs any more
@@ -500,6 +505,45 @@ local function copy(cfg, source, root, auto)
                            files = written, auto = auto or nil})
 end
 
+---------------------------------------------------------------- services
+
+-- OpenOS rc services: a package file /etc/rc.d/<name>.lua is one. pk
+-- never turns a service on (a package may serve clients and servers
+-- alike); it says how, and turns one off before removing its file, so
+-- that OpenOS does not report a missing service at every boot.
+-- (rc: read in OpenOS 1.8.9, bin/rc.lua and lib/rc.lua.)
+
+local function serviceOf(target)
+  return target:match("^/etc/rc%.d/([^/]+)%.lua$")
+end
+
+local function serviceEnabled(name)
+  local env = {}
+  local chunk = loadfile("/etc/rc.cfg", "t", env)
+  if chunk and pcall(chunk) then
+    for _, enabled in ipairs(env.enabled or {}) do
+      if enabled == name then return true end
+    end
+  end
+  return false
+end
+
+-- Before its file goes: stop the service if rc has it loaded, and take
+-- it out of /etc/rc.cfg.
+local function stopService(name)
+  local rc = require("rc")
+  local loaded = rc.loaded[name]
+  if loaded and type(loaded.stop) == "function" then
+    io.write("  stopping service " .. name .. "\n")
+    pcall(loaded.stop)
+  end
+  rc.unload(name)
+  if serviceEnabled(name) then
+    io.write("  turning off service " .. name .. " (rc " .. name .. " disable)\n")
+    shell.execute("rc " .. name .. " disable")
+  end
+end
+
 ---------------------------------------------------------------- install
 
 -- wanted: the packages named, as specs {name, version}; keepNewer: skip
@@ -558,11 +602,27 @@ local function install(source, wanted, keepNewer, autoOf)
         final[name] = cfg.version
         if isDev(cfg.version) then devs[#devs + 1] = cfg end
         -- files the old version had and the new one has not
+        local had = {}
         if have then
           local now = {}
           for _, target in pairs(cfg.files or {}) do now[target] = true end
           for _, target in ipairs(have.files or {}) do
-            if not now[target] then fs.remove(target) end
+            had[target] = true
+            if not now[target] then
+              if serviceOf(target) then stopService(serviceOf(target)) end
+              fs.remove(target)
+            end
+          end
+        end
+        -- services: how to turn on a new one; a reboot for a changed one
+        -- that is on, as rc and require keep the old code until then
+        for _, target in pairs(cfg.files or {}) do
+          local service = serviceOf(target)
+          if service and not had[target] and not serviceEnabled(service) then
+            io.write("  service " .. service .. " installed, off. To run it here: rc "
+                     .. service .. " enable; rc " .. service .. " start\n")
+          elseif service and had[target] and serviceEnabled(service) then
+            io.write("  service " .. service .. " is on: reboot to run the new version\n")
           end
         end
         if name == "pk" and not have then
@@ -753,6 +813,7 @@ local function uninstall(names, options)
     io.write("removing " .. name .. " " .. records[name].version .. "\n")
     for _, target in ipairs(records[name].files or {}) do
       if not owned[target] then
+        if serviceOf(target) then stopService(serviceOf(target)) end
         fs.remove(target)
         removeEmptyParents(target)
       end
