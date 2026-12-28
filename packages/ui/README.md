@@ -6,7 +6,7 @@ and redraws only what changed.
 
 ![ui-website, an example program built with ui](../ui-examples/docs/website.png)
 
-Version 0.1.1, a prototype: the API may still change.
+Version 0.1.0, a prototype: the API may still change.
 Target: OpenComputers 1.8.8 with OpenOS. Tested in Ocelot (OpenOS 1.8.9,
 GPU tier 3, 160x50); not yet tested in game, nor on tier 1 or 2.
 
