@@ -14,6 +14,35 @@ yet in game.
 | `ui-buttons` | the button sizes `compact`, `normal`, `large`, with and without `edge`, each next to a card |
 | `ui-bigtext` | the text sizes `normal`, `large`, `huge`, `giant` and the characters of the font |
 
+## Pictures
+
+`ui-website`, dark and light:
+
+![ui-website](docs/website.png)
+
+![ui-website light](docs/website-light.png)
+
+`ui-website` on the page Products, after two clicks on Add to cart (the
+yellow box at the bottom right is the program's own count of redrawn
+elements):
+
+![ui-website, products](docs/website-products.png)
+
+`ui-defaults`, dark and light:
+
+![ui-defaults](docs/defaults.png) ![ui-defaults light](docs/defaults-light.png)
+
+`ui-buttons`:
+
+![ui-buttons](docs/buttons.png)
+
+`ui-bigtext`:
+
+![ui-bigtext](docs/bigtext.png)
+
+The pictures are made by [tools/render](../../tools/render/README.md)
+from the programs themselves.
+
 Installed files: `<name>.lua` to `/usr/bin/ui-<name>.lua`, and a manual
 page per program, `man/ui-<name>` to `/usr/man/ui-<name>`
 (`man ui-website` in game).

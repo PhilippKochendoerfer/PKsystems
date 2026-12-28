@@ -8,3 +8,6 @@
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Cache of tools/render (the font of OpenComputers)
+/tools/render/.cache/
