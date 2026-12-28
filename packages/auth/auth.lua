@@ -22,7 +22,7 @@ auth.CONFIG = "/etc/pk/auth.cfg"
 
 -- Kept until reboot: OpenOS shares loaded modules between programs
 -- (read in OpenOS 1.8.9, lib/package.lua).
-local found = nil      -- { address = ..., name = ... }
+local found = {}       -- server name (or "") -> { address = ..., name = ... }
 local whoCache = {}    -- address -> { name = ..., ends = time }
 
 -- ----------------------------------------------------------- helpers
@@ -102,53 +102,64 @@ function auth.find(name)
   end)
 end
 
--- The auth server to use: { address = ..., name = ... }, or nil and why.
--- In order: authd on this computer, `server` in /etc/pk/auth.cfg, the
--- one found before, the only one that answers (of name `realm` in the
--- config, if set).
-function auth.server()
+-- The auth server to use: { address = ..., name = ..., here = bool },
+-- or nil and why ("noserver", "several" and the list of servers).
+-- `at` picks a server by name. In order: authd on this computer (if
+-- its name fits), `server` in /etc/pk/auth.cfg, the one found before,
+-- the only one that answers (of name `at`, or `realm` in the config).
+function auth.server(at)
+  local config = readConfig()
+  at = at or config.realm
   local s = localServer()
-  if s then
+  if s and (at == nil or at == s.name) then
     return { address = auth.address(), name = s.name, here = true }
   end
-  local config = readConfig()
-  if config.server then
+  if config.server and (at == nil or at == config.realm) then
     return { address = config.server, name = config.realm }
   end
-  if found then
-    return found
+  local key = at or ""
+  if found[key] then
+    return found[key]
   end
-  local servers = auth.find(config.realm)
+  local servers = auth.find(at)
   if #servers == 0 then
     return nil, "noserver"
   end
   if #servers > 1 then
     return nil, "several", servers
   end
-  found = servers[1]
-  return found
+  found[key] = servers[1]
+  if servers[1].name then
+    found[servers[1].name] = servers[1]
+  end
+  return found[key]
 end
 
--- Forget the server found before, e.g. after it stopped answering.
+-- Forget the servers found before, e.g. after one stopped answering.
 function auth.forget()
-  found = nil
+  found = {}
   whoCache = {}
+end
+
+-- A short form of a server for showing: "pksystems (3f2a9c1e)".
+function auth.describe(server)
+  return (server.name or "?") .. " (" .. server.address:sub(1, 8)
+    .. (server.here and ", this computer" or "") .. ")"
 end
 
 -- ----------------------------------------------------------- requests
 
--- Sends a request and returns the answer as a list {op, args...},
--- or nil and why.
-function auth.request(op, ...)
-  local s = localServer()
-  if s then
-    local msg = table.pack(...)
-    msg.op, msg.id = op, 0
-    return s:handle(auth.address(), msg, computer.uptime())
-  end
-  local server, reason, servers = auth.server()
+-- Sends a request to the server `at` (nil: the default one) and returns
+-- the answer as a list {op, args...} and the server, or nil and why.
+function auth.request(at, op, ...)
+  local server, reason, servers = auth.server(at)
   if not server then
     return nil, reason, servers
+  end
+  if server.here then
+    local msg = table.pack(...)
+    msg.op, msg.id = op, 0
+    return localServer():handle(auth.address(), msg, computer.uptime()), server
   end
   local m = modem()
   if not m then
@@ -182,62 +193,68 @@ function auth.request(op, ...)
     auth.forget()
     return nil, "timeout"
   end
-  return answer
+  return answer, server
 end
 
--- ok, value  ->  value (or true)  /  err, why  ->  nil, why
-local function result(answer, reason)
+-- ok, value  ->  value (or true), server  /  err, why  ->  nil, why
+local function result(answer, reason, servers)
   if not answer then
-    return nil, reason
+    return nil, reason, servers
   end
   if answer[1] == "ok" then
-    return answer[2] == nil and true or answer[2]
+    return answer[2] == nil and true or answer[2], reason
   end
   return nil, answer[2] or "error"
 end
 
 -- ----------------------------------------------------------- the API
+--
+-- Every function takes `at` last: the name of the auth server, nil for
+-- the default one. On success the second result is the server that
+-- answered, so a program can show where it logged in. Nothing here asks
+-- or prints anything: it works in programs without a shell.
 
 -- Creates an account. Relies on honesty: the name is not checked.
-function auth.new(name, password)
-  return result(auth.request("new", name, password))
+function auth.new(name, password, at)
+  return result(auth.request(at, "new", name, password))
 end
 
 -- Logs this computer in. permanent: trusted until logout; otherwise
 -- for protocol.GRANT seconds.
-function auth.login(name, password, permanent)
+function auth.login(name, password, permanent, at)
   whoCache = {}
-  return result(auth.request("login", name, password, permanent == true))
+  return result(auth.request(at, "login", name, password, permanent == true))
 end
 
-function auth.logout()
+function auth.logout(at)
   whoCache = {}
-  return result(auth.request("logout"))
+  return result(auth.request(at, "logout"))
 end
 
-function auth.passwd(old, new)
-  return result(auth.request("passwd", old, new))
+function auth.passwd(old, new, at)
+  return result(auth.request(at, "passwd", old, new))
 end
 
 -- The account an address belongs to, or nil and why ("unknown" when
 -- it belongs to no one). Answers are kept for protocol.WHO_TTL seconds.
-function auth.who(address)
+function auth.who(address, at)
   local now = computer.uptime()
-  local cached = whoCache[address]
+  local key = (at or "") .. "|" .. address
+  local cached = whoCache[key]
   if cached and now < cached.ends then
-    return cached.name
+    return cached.name, cached.server
   end
-  local name, reason = result(auth.request("who", address))
+  local name, server = result(auth.request(at, "who", address))
   if name then
-    whoCache[address] = { name = name, ends = now + protocol.WHO_TTL }
+    whoCache[key] = { name = name, server = server, ends = now + protocol.WHO_TTL }
   end
-  return name, reason
+  return name, server
 end
 
--- The account this computer is logged in as, or nil.
-function auth.whoami()
-  whoCache[auth.address()] = nil
-  return auth.who(auth.address())
+-- The account this computer is logged in as, and the server; or nil.
+function auth.whoami(at)
+  whoCache[(at or "") .. "|" .. auth.address()] = nil
+  return auth.who(auth.address(), at)
 end
 
 -- ----------------------------------------------------------- input
@@ -268,7 +285,7 @@ end
 -- A text for a reason from the server.
 local REASONS = {
   noserver = "no auth server answers",
-  several = "several auth servers answer; set realm or server in " .. auth.CONFIG,
+  several = "several auth servers answer; choose one with --at=NAME",
   timeout = "the auth server does not answer",
   wrong = "wrong password",
   unknown = "unknown account",
@@ -279,6 +296,20 @@ local REASONS = {
 
 function auth.explain(reason)
   return REASONS[reason] or tostring(reason)
+end
+
+-- For commands: the server to use, or nil and a text that also lists
+-- the servers when several answer.
+function auth.choose(at)
+  local server, reason, servers = auth.server(at)
+  if server then
+    return server
+  end
+  local text = auth.explain(reason)
+  for _, s in ipairs(servers or {}) do
+    text = text .. "\n  --at=" .. tostring(s.name) .. "   " .. auth.describe(s)
+  end
+  return nil, text
 end
 
 return auth

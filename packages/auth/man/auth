@@ -2,16 +2,19 @@ NAME
   auth - accounts for PKsystems: one login for all services
 
 SYNOPSIS
-  auth new [ACCOUNT]
+  auth new [--at=NAME] [ACCOUNT]
   auth server
   auth serve [on|off]
   auth list
   auth remove ACCOUNT
   auth reset ACCOUNT
-  login [--once|--stay] [ACCOUNT]
-  logout
-  whoami
-  passwd
+  login [--at=NAME] [--once|--stay] [ACCOUNT]
+  logout [--at=NAME]
+  whoami [--at=NAME]
+  passwd [--at=NAME]
+
+  --at=NAME chooses the auth server by name when several answer.
+  Every command shows which auth server it uses.
 
 SECURITY
   Not security. Accounts make services easier to use and prevent
@@ -49,8 +52,8 @@ DESCRIPTION
   login
     Logs this computer in. Asks whether to stay logged in: yes (the
     default) until logout, no for 5 minutes only, e.g. on a shared
-    computer. --stay and --once answer that question. The account is your Minecraft name from the Enter key,
-    or ACCOUNT.
+    computer. --stay and --once answer that question. The account is
+    your Minecraft name from the Enter key, or ACCOUNT.
 
   logout
     This computer no longer belongs to an account.

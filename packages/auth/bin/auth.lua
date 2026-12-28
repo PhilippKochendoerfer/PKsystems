@@ -7,6 +7,7 @@ local auth = require("pk.auth")
 
 local args, options = shell.parse(...)
 local command = args[1]
+local at = type(options.at) == "string" and options.at or nil
 
 local function fail(text)
   io.stderr:write("auth: " .. text .. "\n")
@@ -47,6 +48,11 @@ end
 local server = require("pk.auth.server")
 
 if command == "new" then
+  local where, text = auth.choose(at)
+  if not where then
+    fail(text)
+  end
+  print("Auth server: " .. auth.describe(where))
   print("Accounts rely on honesty, and the admin can read everything.")
   print("Never use a real password, one you use outside this game.")
   local password, player = readNewPassword()
@@ -55,11 +61,11 @@ if command == "new" then
     io.write("Account name (your Minecraft name): ")
     name = io.read()
   end
-  local created, reason = auth.new(name, password)
+  local created, reason = auth.new(name, password, where.name)
   if not created then
     fail(auth.explain(reason))
   end
-  print("Created account " .. created .. ". Log in with: login")
+  print("Created account " .. created .. " at " .. (where.name or "?") .. ". Log in with: login")
 
 elseif command == "serve" then
   local what = args[2]
@@ -119,20 +125,15 @@ elseif command == "remove" or command == "reset" then
   print(command == "remove" and "Removed." or "New password set.")
 
 elseif command == "server" then
-  local found, reason, servers = auth.server()
-  if found then
-    print((found.name or "?") .. "  " .. found.address .. (found.here and "  (this computer)" or ""))
-  elseif servers then
-    for _, s in ipairs(servers) do
-      print((s.name or "?") .. "  " .. s.address)
-    end
-    fail(auth.explain(reason))
-  else
-    fail(auth.explain(reason))
+  local found, text = auth.choose(at)
+  if not found then
+    fail(text)
   end
+  print(auth.describe(found) .. "  " .. found.address)
 
 else
   print("Usage: auth new [ACCOUNT]       create an account")
+  print("       --at=NAME                which auth server, when several answer")
   print("       auth server              which auth server is used")
   print("       auth serve [on|off]      run the auth server here")
   print("       auth list                accounts (on the server)")

@@ -42,6 +42,9 @@ logout
 passwd
 ```
 
+Every command shows which auth server it uses. When several answer,
+choose one with `--at=NAME`, e.g. `login --at=basis2`.
+
 The account name is your Minecraft name, taken from the Enter key you
 press (`auth new NAME` and `login NAME` if the server does not pass
 player names on).
@@ -94,6 +97,12 @@ local auth = require("pk.auth")
 local name, reason = auth.who(address)   -- whose computer sent this?
 local me = auth.whoami()
 ```
+
+Every function takes the server name `at` last (`nil`: the default
+one) and returns the server that answered second, e.g.
+`auth.login(name, password, true, "basis2")`. The library never asks or
+prints anything, so it works in programs without a shell; with several
+servers and no `at` it returns `nil, "several", servers`.
 
 Errors are `nil` and a reason (`"noserver"`, `"timeout"`, `"unknown"`,
 ...); `auth.explain(reason)` gives a text. Answers of `who` are kept
