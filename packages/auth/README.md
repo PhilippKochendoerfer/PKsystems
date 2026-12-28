@@ -70,8 +70,17 @@ missing.
 - The server is an OpenOS rc service, `/etc/rc.d/authd.lua`;
   `auth serve on` runs `rc authd enable` and `rc authd start`.
 
-Tested on the PC (server logic, `python tools/net/net.py auth`); not
-yet in Ocelot or in game.
+- Requests are handled one after another, each in a moment; the
+  slowest part is sending the answer. Signals wait in a queue of 256
+  (read in OpenComputers master-MC1.12, `application.conf`
+  `maxSignalQueueSize`). The service only runs while some program waits
+  for input or signals, so **run nothing heavy on the auth server**: the
+  shell waiting at its prompt is fine.
+
+Tested on the PC (server logic and library, `python tools/net/net.py
+auth`); not yet in Ocelot or in game. To test in Ocelot: `auth serve on`
+in the shell, then a program that loads OpenOS's `thread` library; authd
+should still answer (read in OpenOS 1.8.9, `lib/process.lua`, not tried).
 
 ## Access
 
