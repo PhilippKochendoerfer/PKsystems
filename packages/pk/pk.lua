@@ -1,7 +1,7 @@
 -- pk: the package manager of PKsystems (#11).
 --
 --   pk install [--ref=<branch or tag>] [--from=<folder>] [<package>[@<version>]...]
---   pk update [--yes] [<package>...]
+--   pk update [--stable] [--yes] [<package>...]
 --   pk uninstall [--deps] [--force] [--yes] <package>...
 --   pk search [--ref=...] [--from=...] [<text>]
 --   pk pack [--installer] [--label=...] [--clean] [--yes] [--github] [--ref=...] [--from=...] <target> <package>[@<version>]...
@@ -178,6 +178,16 @@ local function satisfies(have, want)
     return false
   end
   return compare(have, want) >= 0
+end
+
+-- A development version of a work branch, like 0.1.0-dev.3 (D25)?
+local function isDev(v)
+  local version = parse(v)
+  return version ~= nil and version.pre ~= nil
+end
+
+local function warnDev(name, version)
+  io.stderr:write("warning: " .. name .. " " .. version .. " is a development version, not tested\n")
 end
 
 ---------------------------------------------------------------- records
@@ -529,6 +539,7 @@ local function install(source, wanted, keepNewer, autoOf)
   end
 
   local final = {}   -- the version each package has after this run
+  local devs = {}    -- development versions installed in this run
   for _, cfg in ipairs(order) do
     local name, have = cfg.name, installed[cfg.name]
     if cfg.kept or (have and keepNewer and (compare(have.version, cfg.version) or -1) >= 0) then
@@ -545,6 +556,7 @@ local function install(source, wanted, keepNewer, autoOf)
       if have and not have.auto then auto = false end
       if copy(cfg, source, "/", auto) then
         final[name] = cfg.version
+        if isDev(cfg.version) then devs[#devs + 1] = cfg end
         -- files the old version had and the new one has not
         if have then
           local now = {}
@@ -567,6 +579,7 @@ local function install(source, wanted, keepNewer, autoOf)
       end
     end
   end
+  for _, cfg in ipairs(devs) do warnDev(cfg.name, cfg.version) end
   return failed
 end
 
@@ -852,6 +865,7 @@ local function pack(target, specs, source, options)
     -- named once, stays named on this disk
     local auto = not named[cfg.name] and not (old and not old.auto)
     if not copy(cfg, source, root, auto) then return 1 end
+    if isDev(cfg.version) then warnDev(cfg.name, cfg.version) end
     if old then
       local now = {}
       for _, t in pairs(cfg.files or {}) do now[t] = true end
@@ -979,7 +993,36 @@ local function update(names, options)
     return 1
   end
   local specs = {}
-  for _, u in ipairs(updatesOf(index, records, only)) do
+  if options.stable then
+    -- every dev version back to the newest tag of its line (D16)
+    for _, name in ipairs(sortedKeys(records)) do
+      local have = records[name].version
+      if (not only or only[name]) and isDev(have) then
+        local v = parse(have)
+        local line = v[1] > 0 and (v[1] .. ".0.0") or ("0." .. v[2] .. ".0")
+        local best
+        for _, version in ipairs(index[name] or {}) do
+          if satisfies(version, line) then
+            best = version
+            break
+          end
+        end
+        if best then
+          io.write(name .. " " .. have .. " -> " .. best
+                   .. ((compare(best, have) or 0) < 0 and " (back to stable)" or "") .. "\n")
+          specs[#specs + 1] = {name = name, version = best}
+        else
+          io.stderr:write("warning: " .. name .. " " .. have .. ": no stable version in "
+                          .. line:gsub("%.0$", "") .. ", kept\n")
+        end
+      end
+    end
+    if #specs == 0 then
+      io.write("No development versions to replace.\n")
+      return 0
+    end
+  end
+  for _, u in ipairs(options.stable and {} or updatesOf(index, records, only)) do
     if u.best then
       io.write(u.name .. " " .. u.have .. " -> " .. u.best .. "\n")
       specs[#specs + 1] = {name = u.name, version = u.best}
@@ -1081,7 +1124,7 @@ end
 local USAGE = [[
 Usage:
   pk install [--ref=<branch or tag>] [--from=<folder>] [<package>[@<version>]...]
-  pk update [--yes] [<package>...]
+  pk update [--stable] [--yes] [<package>...]
   pk uninstall [--deps] [--force] [--yes] <package>...
   pk search [--ref=...] [--from=...] [<text>]
   pk pack [--installer] [--label=...] [--clean] [--yes] [--github] [--ref=...] [--from=...] <target> <package>[@<version>]...
@@ -1197,10 +1240,16 @@ elseif command == "list" then
     available[u.name] = u.best or u.newest
   end
   if #names == 0 then io.write("nothing installed\n") end
+  local anyDev = false
   for _, name in ipairs(names) do
+    if isDev(records[name].version) then anyDev = true end
     io.write(name .. " " .. tostring(records[name].version)
              .. (records[name].auto and " (auto)" or "")
+             .. (isDev(records[name].version) and " (dev)" or "")
              .. (available[name] and ("  (" .. available[name] .. " available)") or "") .. "\n")
+  end
+  if anyDev then
+    io.write("(dev) = development version, not tested. Back to stable: pk update --stable\n")
   end
 
 elseif command == "check" then

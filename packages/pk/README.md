@@ -28,6 +28,7 @@ pk install counter@0.1.0          # an older version
 pk install --ref=main counter     # not tested yet: as on main
 pk install --from=/home/packages counter
 pk update                         # newest compatible versions
+pk update --stable                # development versions back to tested ones
 pk search ui                      # find packages
 pk uninstall --deps ui-examples   # and ui, if nothing else needs it
 pk pack /mnt/abc counter          # counter and ui onto a disk
@@ -70,6 +71,19 @@ pk check --on                     # notice of updates at shell start
   comes last; it can replace its own file while it runs, as OpenOS
   reads a program whole before running it (read in OpenOS 1.8.9,
   `boot/00_base.lua`).
+
+### Development versions
+
+Work branches carry versions like `0.1.3-dev.2` (D25), e.g. with
+`--ref=<branch>`. They are not tested: `install`, `update` and `pack`
+warn about them, and `pk list` marks them `(dev)`.
+
+`pk update --stable` replaces every installed development version with
+the newest tag of its line (D16): `0.1.3-dev.2` becomes `0.1.3` if that
+is tagged, else the newest before it, e.g. `0.1.2`. Without a tag in
+that line, the package stays, with a warning. The plain `pk update`
+moves from `0.1.3-dev.2` to `0.1.3` anyway once that is tagged, as a
+version with a suffix comes before the one without.
 
 ### search
 

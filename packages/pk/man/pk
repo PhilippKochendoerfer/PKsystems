@@ -3,7 +3,7 @@ NAME
 
 SYNOPSIS
   pk install [--ref=REF] [--from=FOLDER] [PACKAGE[@VERSION]...]
-  pk update [--yes] [PACKAGE...]
+  pk update [--stable] [--yes] [PACKAGE...]
   pk uninstall [--deps] [--force] [--yes] PACKAGE...
   pk search [--ref=REF] [--from=FOLDER] [TEXT]
   pk pack [--installer] [--label=LABEL] [--clean] [--yes] [--github]
@@ -44,7 +44,10 @@ DESCRIPTION
     A newer version that is not compatible is only shown: install it
     with pk install PACKAGE@VERSION.
 
-    --yes  do not ask
+    --stable  instead, replace each development version (like
+              0.1.3-dev.2, from a work branch) with the newest tested
+              version of its line: 0.1.3 if tagged, else e.g. 0.1.2
+    --yes     do not ask
 
   uninstall
     Removes each PACKAGE: deletes its files and the folders below
@@ -92,7 +95,7 @@ DESCRIPTION
 
   list
     Shows the installed packages and their versions; (auto) marks
-    those that came only as a dependency. Newer versions are shown as
+    those that came only as a dependency, (dev) development versions. Newer versions are shown as
     known from the last time pk asked GitHub.
 
   check
@@ -103,6 +106,9 @@ DESCRIPTION
     --on     run pk check --quiet at every shell start (a line in
              /home/.shrc)
     --off    remove that line again
+
+  Development versions (VERSION-dev.N, from work branches) are not
+  tested; install, update and pack warn about them.
 
   What is installed is kept in /etc/pk/installed/, one file per
   package. After installing a library, type reboot: libraries stay
