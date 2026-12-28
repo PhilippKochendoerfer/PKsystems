@@ -52,12 +52,14 @@ require = function(name)
   if not real then error("module not found: " .. name, 2) end
   local chunk = assert(loadfile(real))
   loaded[name] = chunk(name) or true
+  package.loaded[name] = loaded[name] -- as OpenOS: visible to other modules
   return loaded[name]
 end
 
 -- A test can stand in for an OpenOS module: provide("component", {...})
 function provide(name, value)
   loaded[name] = value
+  package.loaded[name] = value
 end
 
 local function show(v)

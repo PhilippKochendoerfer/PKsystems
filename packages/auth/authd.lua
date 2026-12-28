@@ -13,11 +13,11 @@
 -- in /etc/pk/auth/accounts.cfg.
 
 local component = require("component")
-local computer = require("computer")
 local event = require("event")
 local filesystem = require("filesystem")
 local serialization = require("serialization")
 
+local net = require("pk.net")
 local protocol = require("pk.auth.protocol")
 local server = require("pk.auth.server")
 local sha256 = require("pk.auth.sha256")
@@ -25,7 +25,7 @@ local sha256 = require("pk.auth.sha256")
 local DATA = "/etc/pk/auth/accounts.cfg"
 local CONFIG = "/etc/pk/auth.cfg"
 
-local listener, opened = nil, {}
+local service = nil
 
 local function readTable(path)
   local file = io.open(path)
@@ -65,7 +65,7 @@ local function random(n)
 end
 
 function start()
-  if listener then
+  if service then
     io.stderr:write("authd is running already\n")
     return
   end
@@ -79,43 +79,18 @@ function start()
     save = save,
   })
 
-  listener = function(_, receiver, from, port, _, ...)
-    if port ~= protocol.PORT then
-      return
-    end
-    local msg = protocol.decode(...)
-    if not msg then
-      return
-    end
-    local answer = s:handle(from, msg, computer.uptime())
-    if answer then
-      component.invoke(receiver, "send", from, protocol.PORT,
-        protocol.encode(answer[1], msg.id, table.unpack(answer, 2, 1 + protocol.MAX_ARGS)))
-    end
-  end
-  event.listen("modem_message", listener)
-
-  -- Listen on every network card of this computer.
-  opened = {}
-  for address in component.list("modem") do
-    if not component.invoke(address, "isOpen", protocol.PORT) then
-      component.invoke(address, "open", protocol.PORT)
-      opened[#opened + 1] = address
-    end
-  end
+  service = net.serve(protocol, function(from, msg, now)
+    return s:handle(from, msg, now)
+  end)
   server.running = s
 end
 
 function stop()
-  if not listener then
+  if not service then
     return
   end
-  event.ignore("modem_message", listener)
-  listener = nil
-  for _, address in ipairs(opened) do
-    pcall(component.invoke, address, "close", protocol.PORT)
-  end
-  opened = {}
+  service.stop()
+  service = nil
   server.running = nil
 end
 

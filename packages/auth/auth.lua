@@ -11,189 +11,56 @@
 -- Not security (D6): logging in trusts every program on this computer.
 -- Never use a real password.
 
-local component = require("component")
 local computer = require("computer")
 local event = require("event")
+local net = require("pk.net")
 local protocol = require("pk.auth.protocol")
 
 local auth = {}
 
 auth.CONFIG = "/etc/pk/auth.cfg"
 
+-- The server logic, when authd runs on this computer (package
+-- auth-server). Not required here: a client does not have it.
+local function localServer()
+  local server = package.loaded["pk.auth.server"]
+  return type(server) == "table" and server.running or nil
+end
+
+local client = net.client(protocol, { config = auth.CONFIG, here = localServer })
+
 -- Kept until reboot: OpenOS shares loaded modules between programs
 -- (read in OpenOS 1.8.9, lib/package.lua).
-local found = {}       -- server name (or "") -> { address = ..., name = ... }
-local whoCache = {}    -- address -> { name = ..., ends = time }
+local whoCache = {}    -- (at or "") .. "|" .. address -> { name, server, ends }
 
--- ----------------------------------------------------------- helpers
+auth.address = net.address
+auth.describe = net.describe
 
-local function readConfig()
-  local file = io.open(auth.CONFIG)
-  if not file then
-    return {}
-  end
-  local text = file:read("*a")
-  file:close()
-  return require("serialization").unserialize(text) or {}
-end
-
-local function modem()
-  if component.isAvailable("modem") then
-    return component.modem
-  end
-end
-
--- The address this computer sends from: its network card, or the
--- computer itself when there is none (then only a local server works).
-function auth.address()
-  local m = modem()
-  return m and m.address or computer.address()
-end
-
--- The server logic, when authd runs on this computer.
-local function localServer()
-  return require("pk.auth.server").running
-end
-
-local function withPort(m, fn)
-  local opened = false
-  if not m.isOpen(protocol.PORT) then
-    opened = m.open(protocol.PORT)
-  end
-  local results = table.pack(pcall(fn))
-  if opened then
-    m.close(protocol.PORT)
-  end
-  if not results[1] then
-    error(results[2], 0)
-  end
-  return table.unpack(results, 2, results.n)
-end
-
--- ----------------------------------------------------------- finding
-
--- Every auth server that answers within the timeout, as a list of
--- { address = ..., name = ... }. With a name, only servers of that name.
+-- Every auth server that answers, as a list of { address, name }.
 function auth.find(name)
-  local m = modem()
-  if not m then
-    return {}
-  end
-  return withPort(m, function()
-    local id = protocol.newId()
-    m.broadcast(protocol.PORT, protocol.encode("where", id, name))
-    local servers, seen = {}, {}
-    local deadline = computer.uptime() + protocol.TIMEOUT
-    while true do
-      local left = deadline - computer.uptime()
-      if left <= 0 then
-        break
-      end
-      local _, _, from, port, _, a, b, c, d, e, f, g, h = event.pull(left, "modem_message")
-      if from and port == protocol.PORT then
-        local msg = protocol.decode(a, b, c, d, e, f, g, h)
-        if msg and msg.id == id and msg.op == "here" and not seen[from] then
-          seen[from] = true
-          servers[#servers + 1] = { address = from, name = msg[1] }
-        end
-      end
-    end
-    return servers
-  end)
+  return client:find(name)
 end
 
 -- The auth server to use: { address = ..., name = ..., here = bool },
--- or nil and why ("noserver", "several" and the list of servers).
--- `at` picks a server by name. In order: authd on this computer (if
--- its name fits), `server` in /etc/pk/auth.cfg, the one found before,
--- the only one that answers (of name `at`, or `realm` in the config).
+-- or nil and why ("noserver"; "several" and the list of servers).
+-- `at` picks a server by name; see pk.net.
 function auth.server(at)
-  local config = readConfig()
-  at = at or config.realm
-  local s = localServer()
-  if s and (at == nil or at == s.name) then
-    return { address = auth.address(), name = s.name, here = true }
-  end
-  if config.server and (at == nil or at == config.realm) then
-    return { address = config.server, name = config.realm }
-  end
-  local key = at or ""
-  if found[key] then
-    return found[key]
-  end
-  local servers = auth.find(at)
-  if #servers == 0 then
-    return nil, "noserver"
-  end
-  if #servers > 1 then
-    return nil, "several", servers
-  end
-  found[key] = servers[1]
-  if servers[1].name then
-    found[servers[1].name] = servers[1]
-  end
-  return found[key]
+  return client:server(at)
 end
 
 -- Forget the servers found before, e.g. after one stopped answering.
 function auth.forget()
-  found = {}
+  client:forget()
   whoCache = {}
 end
 
--- A short form of a server for showing: "pksystems (3f2a9c1e)".
-function auth.describe(server)
-  return (server.name or "?") .. " (" .. server.address:sub(1, 8)
-    .. (server.here and ", this computer" or "") .. ")"
-end
-
--- ----------------------------------------------------------- requests
-
--- Sends a request to the server `at` (nil: the default one) and returns
--- the answer as a list {op, args...} and the server, or nil and why.
+-- Sends a request; see pk.net.
 function auth.request(at, op, ...)
-  local server, reason, servers = auth.server(at)
-  if not server then
-    return nil, reason, servers
+  local answer, server, servers = client:request(at, op, ...)
+  if not answer and server == "timeout" then
+    whoCache = {}
   end
-  if server.here then
-    local msg = table.pack(...)
-    msg.op, msg.id = op, 0
-    return localServer():handle(auth.address(), msg, computer.uptime()), server
-  end
-  local m = modem()
-  if not m then
-    return nil, "no network card"
-  end
-  local args = table.pack(...)
-  local answer = withPort(m, function()
-    local id = protocol.newId()
-    m.send(server.address, protocol.PORT,
-      protocol.encode(op, id, table.unpack(args, 1, args.n)))
-    local deadline = computer.uptime() + protocol.TIMEOUT
-    while true do
-      local left = deadline - computer.uptime()
-      if left <= 0 then
-        return nil
-      end
-      local _, _, from, port, _, a, b, c, d, e, f, g, h = event.pull(left, "modem_message")
-      if from == server.address and port == protocol.PORT then
-        local msg = protocol.decode(a, b, c, d, e, f, g, h)
-        if msg and msg.id == id then
-          local list = { msg.op }
-          for i = 1, msg.n do
-            list[i + 1] = msg[i]
-          end
-          return list
-        end
-      end
-    end
-  end)
-  if not answer then
-    auth.forget()
-    return nil, "timeout"
-  end
-  return answer, server
+  return answer, server, servers
 end
 
 -- ok, value  ->  value (or true), server  /  err, why  ->  nil, why
