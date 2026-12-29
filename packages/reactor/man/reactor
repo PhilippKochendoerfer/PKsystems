@@ -1,0 +1,60 @@
+NAME
+  reactor - regulate an Extreme Reactors reactor
+
+SYNOPSIS
+  reactor [status]
+  reactor on [--address=ADDRESS] [--sim]
+  reactor off
+  reactor auto
+  reactor manual [LEVEL]
+  reactor sim [LOAD]
+
+DESCRIPTION
+  The service reactord sets the control rods of a passively cooled
+  reactor once a second. In auto mode they go in as far as the energy
+  buffer of the reactor is full: an empty buffer means rods out (full
+  power), a full one rods in. The reactor then makes about as much as
+  the machines take, and no fuel is burned for a full buffer.
+
+  The computer must touch the Reactor Computer Port, or be connected
+  to it by cable. Reactors with turbines (actively cooled) are not
+  supported yet.
+
+  status
+    Shows the service, the mode, the buffer, the rods, what is produced
+    and used, the heat and the fuel. The default command.
+
+  on
+    Starts reactord, now and at every boot. With several reactors,
+    choose one with --address. --sim regulates a simulated reactor
+    instead, for tests; on without --sim uses the real one again.
+
+  off
+    Stops reactord, now and at boot. The rods stay where they are.
+
+  auto
+    The rods follow the buffer.
+
+  manual
+    The rods stay at LEVEL, 0 (out) to 100 (in); without LEVEL, where
+    they are now.
+
+  sim
+    Sets what the machines of the simulated reactor take, in RF per
+    tick.
+
+HEAT
+  Heat does no harm in this mod: a hot reactor makes less energy from
+  the same fuel, nothing breaks. So there is no temperature limit.
+
+FILES
+  /etc/pk/reactor.cfg
+    Settings, a Lua table: mode = "auto" or "manual", level = 0-100
+    (manual mode), address = "ADDRESS", sim = true, interval = seconds
+    between steps (default 1).
+
+EXAMPLES
+  reactor on
+    Starts regulating.
+  reactor manual 100
+    All rods in, until reactor auto.
