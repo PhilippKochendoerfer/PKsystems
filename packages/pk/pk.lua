@@ -8,10 +8,11 @@
 --   pk list
 --   pk check [--on|--off|--quiet]
 --
--- update     installs the newest compatible tag (D16) of each installed
---            package, or of those named; newer dependencies come along;
---            pk itself last. Newer incompatible versions are only shown.
--- search     lists the packages (newest tag), or those whose name or
+-- update     installs the version on main (D27) of each installed package,
+--            or of those named, if it is newer and compatible (D16);
+--            newer dependencies come along; pk itself last. Newer
+--            incompatible versions are only shown.
+-- search     lists the packages (on main), or those whose name or
 --            description holds <text>; with --ref those on a branch,
 --            with --from those in a folder or on a disk.
 -- check      says which packages can be updated. --quiet asks GitHub
@@ -32,6 +33,12 @@
 --            (uninstall, or an update that drops it) pk stops it and
 --            turns it off; after updating one that is on it asks for a
 --            reboot.
+-- setup      a package may name a setup command in package.cfg:
+--              setup = { command = "dns server", text = "find ... and trust it" }
+--            After installing it for the first time, pk offers it
+--            ("Set up dns: <text>? [Y/n]") and runs it as if typed; not
+--            with --yes, and not when a library that is in use was
+--            replaced (then after a reboot). pk runs no other code.
 -- uninstall  deletes the files of each package. Refuses if another
 --            installed package depends on it, unless --force. With --deps
 --            it offers to remove dependencies that nothing needs any more
@@ -50,10 +57,10 @@
 --            ones known from the last time GitHub was asked.
 --
 -- Sources for install and pack:
---   GitHub tags default for install (--github for pack): each package
---               from a tag <package>-v<version>; name@version picks
---               one, else the newest, for dependencies the newest that
---               fits (D16)
+--   GitHub main default for install, update, check, search (--github
+--               for pack): main counts as stable (D27)
+--   name@version  that tagged version <package>-v<version> (D2), its
+--               dependencies from their newest fitting tags (D16)
 --   --ref       everything from one branch or tag on GitHub
 --   --from      either a folder with one folder per package, like
 --               packages/ in the repository, or a packed disk (it has
@@ -310,6 +317,34 @@ local function updateNotice(updates)
          .. table.concat(names, ", ") .. "): pk update"
 end
 
+---------------------------------------------------------------- main
+-- D27: by default packages come from main, which counts as stable (D25:
+-- only finished versions). The version on main of each package named,
+-- read from its package.cfg (no API request): name -> {version}, or
+-- false when it is not on main. Kept in LATEST for pk list and check.
+
+local MAIN = "main"
+local mainCache
+local function mainIndex(names)
+  mainCache = mainCache or {}
+  local asked, failed, reason = 0, 0, nil
+  for _, name in ipairs(names) do
+    if mainCache[name] == nil then
+      asked = asked + 1
+      local text, why = download(REPO .. MAIN .. "/packages/" .. name .. "/package.cfg")
+      if not text then failed, reason = failed + 1, why end
+      local cfg = parseCfg(name, text)
+      mainCache[name] = cfg and parse(cfg.version) and {cfg.version} or false
+    end
+  end
+  if asked > 0 and failed == asked then
+    mainCache = nil
+    return nil, reason
+  end
+  writeFile(LATEST, serialization.serialize(mainCache))
+  return mainCache
+end
+
 -- GitHub, each package from one of its tags <package>-v<version>: the
 -- version asked for exactly, else the newest that fits the version
 -- asked for (D16), else the newest. A dependency without a fitting tag
@@ -389,7 +424,7 @@ local function installedSource(root, label)
   }
 end
 
--- default: "tags" (GitHub tags) or "here" (this computer). specs ask for
+-- default: "github" (main, D27) or "here" (this computer). specs ask for
 -- a version (name@version): that needs GitHub tags. nil and the reason
 -- if that does not fit.
 local function sourceOf(options, default, specs)
@@ -417,8 +452,9 @@ local function sourceOf(options, default, specs)
       return list
     end)
   end
-  if options.ref then
-    local ref = options.ref
+  if options.ref or not versioned and (default ~= "here" or options.github) then
+    -- D27: without anything else, main
+    local ref = options.ref or MAIN
     return repoSource(function(name, path)
       return download(REPO .. ref .. "/packages/" .. name .. "/" .. path)
     end, "GitHub " .. ref, function()
@@ -584,6 +620,10 @@ local function install(source, wanted, keepNewer, autoOf)
 
   local final = {}   -- the version each package has after this run
   local devs = {}    -- development versions installed in this run
+  -- setup commands of packages new on this computer; those named first,
+  -- e.g. a dns server set up first needs no trust in another one
+  local setups = {named = {}, deps = {}}
+  local stale = false -- a library in use was replaced: reboot first
   for _, cfg in ipairs(order) do
     local name, have = cfg.name, installed[cfg.name]
     if cfg.kept or (have and keepNewer and (compare(have.version, cfg.version) or -1) >= 0) then
@@ -628,6 +668,19 @@ local function install(source, wanted, keepNewer, autoOf)
         if name == "pk" and not have then
           io.write("Tip: pk check --on shows available updates when the shell starts.\n")
         end
+        if not have and type(cfg.setup) == "table" and type(cfg.setup.command) == "string" then
+          local list = named[name] and setups.named or setups.deps
+          list[#list + 1] = {name = name, command = cfg.setup.command, text = cfg.setup.text}
+        end
+        -- a replaced library that a program already loaded stays old
+        -- until reboot (require keeps it; read in OpenOS 1.8.9,
+        -- lib/package.lua)
+        if have then
+          for _, target in pairs(cfg.files or {}) do
+            local module = target:match("^/usr/lib/(.+)%.lua$")
+            if module and package.loaded[(module:gsub("/", "."))] then stale = true end
+          end
+        end
       else
         failed = failed + 1
       end
@@ -640,8 +693,11 @@ local function install(source, wanted, keepNewer, autoOf)
     end
   end
   for _, cfg in ipairs(devs) do warnDev(cfg.name, cfg.version) end
-  return failed
+  local all = setups.named
+  for _, s in ipairs(setups.deps) do all[#all + 1] = s end
+  return failed, all, stale
 end
+
 
 ---------------------------------------------------------------- uninstall
 
@@ -698,6 +754,20 @@ end
 local function askYes(question)
   io.write(question .. " [Y/n] ")
   return ((io.read() or "n") .. "y"):match("^%s*[Yy]") ~= nil
+end
+
+-- Offers the setup commands of newly installed packages.
+local function offerSetups(setups, stale, options)
+  for _, s in ipairs(setups) do
+    local what = s.text and (": " .. s.text) or ""
+    if stale or options.yes then
+      io.write("To set up " .. s.name .. what .. (stale and ", after reboot" or "") .. ": " .. s.command .. "\n")
+    elseif askYes("Set up " .. s.name .. what .. "? (runs: " .. s.command .. ")") then
+      shell.execute(s.command)
+    else
+      io.write("Later: " .. s.command .. "\n")
+    end
+  end
 end
 
 -- A checkbox menu in the terminal. items: {label, on}. Changes on and
@@ -1048,33 +1118,24 @@ local function update(names, options)
       only[name] = true
     end
   end
-  local index, reason = tagIndex()
+  local index, reason = mainIndex(sortedKeys(only or records))
   if not index then
-    io.stderr:write("no list of tags: " .. tostring(reason) .. "\n")
+    io.stderr:write("cannot read main on GitHub: " .. tostring(reason) .. "\n")
     return 1
   end
   local specs = {}
   if options.stable then
-    -- every dev version back to the newest tag of its line (D16)
+    -- every dev version back to the version on main (D27)
     for _, name in ipairs(sortedKeys(records)) do
       local have = records[name].version
       if (not only or only[name]) and isDev(have) then
-        local v = parse(have)
-        local line = v[1] > 0 and (v[1] .. ".0.0") or ("0." .. v[2] .. ".0")
-        local best
-        for _, version in ipairs(index[name] or {}) do
-          if satisfies(version, line) then
-            best = version
-            break
-          end
-        end
-        if best then
+        if index[name] then
+          local best = index[name][1]
           io.write(name .. " " .. have .. " -> " .. best
                    .. ((compare(best, have) or 0) < 0 and " (back to stable)" or "") .. "\n")
-          specs[#specs + 1] = {name = name, version = best}
+          specs[#specs + 1] = {name = name}
         else
-          io.stderr:write("warning: " .. name .. " " .. have .. ": no stable version in "
-                          .. line:gsub("%.0$", "") .. ", kept\n")
+          io.stderr:write("warning: " .. name .. " " .. have .. ": not on main, kept\n")
         end
       end
     end
@@ -1086,11 +1147,10 @@ local function update(names, options)
   for _, u in ipairs(options.stable and {} or updatesOf(index, records, only)) do
     if u.best then
       io.write(u.name .. " " .. u.have .. " -> " .. u.best .. "\n")
-      specs[#specs + 1] = {name = u.name, version = u.best}
-    end
-    if u.newest ~= u.best then
-      io.write("(" .. u.name .. " " .. u.newest .. " exists, not compatible: pk install "
-               .. u.name .. "@" .. u.newest .. ")\n")
+      specs[#specs + 1] = {name = u.name}
+    else
+      io.write("(" .. u.name .. " " .. u.newest .. " on main is not compatible with "
+               .. u.have .. ": pk install " .. u.name .. ")\n")
     end
   end
   if #specs == 0 then
@@ -1101,7 +1161,7 @@ local function update(names, options)
     io.write("Cancelled.\n")
     return 0
   end
-  local failed = install(tagSource(), specs, false, function(name)
+  local failed = install(sourceOf({}, "github", specs), specs, false, function(name)
     return records[name].auto == true
   end)
   if failed > 0 then
@@ -1167,10 +1227,10 @@ local function check(quiet)
   if quiet and fs.exists(CHECKED) then
     index = readTable(LATEST)
   else
-    index, reason = tagIndex()
+    index, reason = mainIndex(sortedKeys(loadRecords("/")))
     if quiet then writeFile(CHECKED, "") end
     if not index then
-      if not quiet then io.stderr:write("no list of tags: " .. tostring(reason) .. "\n") end
+      if not quiet then io.stderr:write("cannot read main on GitHub: " .. tostring(reason) .. "\n") end
       return quiet and 0 or 1
     end
   end
@@ -1213,17 +1273,18 @@ local target = command == "pack" and table.remove(args, 1)
 local specs, reason = parseSpecs(command == "search" and {} or args)
 local source
 if specs and (command == "install" or command == "pack" or command == "search") then
-  source, reason = sourceOf(options, command == "pack" and "here" or "tags", specs)
+  source, reason = sourceOf(options, command == "pack" and "here" or "github", specs)
 end
 if not specs or reason then
   io.stderr:write(tostring(reason) .. "\n")
   return
 end
 
--- After a command that asked GitHub for tags anyway: the update notice.
+-- After a command that asked GitHub anyway: the update notice.
 local function notice()
-  if tagCache then
-    local text = updateNotice(updatesOf(tagCache, loadRecords("/")))
+  local index = mainCache or tagCache
+  if index then
+    local text = updateNotice(updatesOf(index, loadRecords("/")))
     if text then io.write(text .. "\n") end
   end
 end
@@ -1272,11 +1333,12 @@ if command == "install" then
     autoOf = function() return false end
   end
   io.write("from " .. source.label .. "\n")
-  local failed = install(source, wanted, keepNewer, autoOf)
+  local failed, setups, stale = install(source, wanted, keepNewer, autoOf)
   if failed > 0 then
     io.stderr:write(failed .. " failed.\n")
   else
     io.write("Done. Type reboot before using a new or changed library.\n")
+    offerSetups(setups, stale, options)
   end
   notice()
 

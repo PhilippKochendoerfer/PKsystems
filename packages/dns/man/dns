@@ -1,0 +1,73 @@
+NAME
+  dns - names for network cards
+
+SYNOPSIS
+  dns lookup [--at=NAME] NAME
+  dns register [--at=NAME] NAME [ADDRESS]
+  dns remove [--at=NAME] NAME
+  dns list [--at=NAME] [ACCOUNT]
+  dns server [--at=NAME]
+  dns trust [NAME ADDRESS]
+  dns trust --remove NAME
+
+  --at=NAME chooses the dns server by name when several answer.
+  Every command shows which dns server it uses.
+
+SECURITY
+  Not security. Names prevent mistakes; they do not stop a player who
+  wants to get around them. The admin of the dns server can change
+  every name.
+
+DESCRIPTION
+  A dns server keeps which name belongs to which network card. This
+  package is for every computer; the server itself is in package
+  dns-server: see man dns-server.
+
+  lookup
+    Shows the card address of NAME and the account that owns it.
+    Needs no account.
+
+  register
+    Gives NAME to this computer's network card, or to ADDRESS. The
+    name then belongs to your account. Needs this computer to be
+    logged in at the auth server the dns server trusts; if it is not,
+    dns offers to run login.
+
+  remove
+    Removes NAME. Only its owner may.
+
+  list
+    Lists the names of your account (needs a login, like register),
+    or of ACCOUNT, with their addresses.
+
+  server
+    Shows which dns server is used.
+
+  trust
+    Lists the trusted dns servers, trusts one, or no longer.
+
+TRUST
+  The dns server vouches for every other address, so the first
+  contact shows its full address and asks whether to trust it.
+  Compare it with the address your admin shows. If a trusted name
+  later answers from another address, dns refuses with a warning.
+
+NAMES
+  Parts between dots, at most 3, e.g. shop.amt. Each part: a-z, 0-9
+  and -, starts with a letter, at most 32 characters. Only a domain
+  (the last part: amt of shop.amt) has an owner, whoever registered it
+  first; every name below it belongs to that owner. Registering
+  shop.amt while amt is free takes amt too, without an address.
+  Removing a domain removes every name below it.
+
+FILES
+  /etc/pk/dns.cfg
+    Settings, a Lua table: server = "ADDRESS" (always use this
+    server), realm = "NAME" (the server of this name, when several
+    answer).
+
+EXAMPLES
+  dns register lager.amt
+    Gives the name lager.amt to this computer.
+  dns lookup lager.amt
+    Shows its address.

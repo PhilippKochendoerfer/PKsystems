@@ -1,0 +1,74 @@
+NAME
+  dns-server - run and manage the dns server of PKsystems
+
+SYNOPSIS
+  dns-server on [--name=NAME] [--auth=NAME] [--owner=ACCOUNT]
+  dns-server off
+  dns-server status
+  dns-server list [ACCOUNT]
+  dns-server add NAME [ADDRESS] [--owner=ACCOUNT]
+  dns-server owner DOMAIN [ACCOUNT]
+  dns-server remove NAME
+  dns-server admin [add|remove ACCOUNT]
+
+SECURITY
+  Not security. Names prevent mistakes; they do not stop a player who
+  wants to get around them. As the admin you can change every name,
+  and so can anyone who gets to this computer: protect it in the game.
+
+DESCRIPTION
+  The dns server keeps which name belongs to which network card.
+  Players use the commands of package dns.
+
+  on
+    Runs the server on this computer, now and at every boot: rc dnsd
+    enable and start. --name=NAME gives it a name (default pksystems),
+    needed only to choose between several servers. --auth=NAME sets
+    the auth server it trusts; without, the only one that answers.
+    With --name, NAME is also entered for this computer's card if it
+    is free; --owner gives its domain an owner.
+
+  off
+    Stops it and takes it out of boot.
+
+  status
+    Whether it runs, which auth server it trusts, and whether it
+    starts at boot.
+
+  list, remove
+    Lists the names, all or of one account; removes one.
+
+  add
+    Gives NAME an address (default: this computer's card), with no
+    login and no rules, e.g. before the auth server runs. --owner
+    makes ACCOUNT the owner of NAME's domain. Warns if the auth server
+    does not know the account.
+
+  owner
+    Shows or sets the owner of a domain (one part, e.g. pk); every
+    name below it belongs to that owner. A domain that does not exist
+    yet is held without address.
+
+  admin
+    Lists the admins; adds or removes one. Admins are accounts that
+    may change and remove every name over the network, once logged
+    in. Without admins, only this computer can.
+
+  The network card needs two open ports, 53 and 54: a wired card or a
+  wireless card from tier 2 on. With auth-server on the same computer,
+  53 is enough.
+
+FILES
+  /etc/pk/dns.cfg
+    Settings, a Lua table: name = "NAME"; auth = "NAME";
+    admins = { "ACCOUNT", ... }.
+  /etc/pk/dns/names.cfg
+    The names.
+  /etc/rc.d/dnsd.lua
+    The OpenOS rc service.
+
+EXAMPLES
+  dns-server on --name=dns.pk --auth=auth.pk --owner=alice
+    Makes this computer the dns server dns.pk, trusting the auth
+    server auth.pk; enters dns.pk for this computer, and pk belongs
+    to alice.

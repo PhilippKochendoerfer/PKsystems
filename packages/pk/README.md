@@ -3,7 +3,7 @@
 The package manager of PKsystems: installs, updates, removes, finds and
 packs packages of this repository on an OpenComputers machine (#11).
 
-Version 0.1.1. Needs OpenOS; an internet card for GitHub. In game:
+Version 0.1.2. Needs OpenOS; an internet card for GitHub. In game:
 `man pk`.
 
 - [First install](#first-install)
@@ -33,8 +33,8 @@ Or from a disk that `pk pack --installer` wrote: insert it and type
 
 ```sh
 pk install ui-examples            # also installs ui, which it needs
-pk install counter@0.1.0          # a given version
-pk install --ref=main counter     # not tested yet: as on main
+pk install counter@0.1.0          # a given tested version (tag)
+pk install --ref=dns-new dns      # as on a work branch
 pk install --from=/home/packages counter
 pk update                         # newest compatible versions
 pk update --stable                # development versions back to tested ones
@@ -52,23 +52,30 @@ loaded libraries until then.
 
 | Source | Used by | What |
 |---|---|---|
-| GitHub tags | `install`, `update`, `search`; `pack --github` | Tested versions only: git tags `<package>-v<version>` |
+| GitHub main | `install`, `update`, `check`, `search`; `pack --github` (default, D27) | The packages as they are on main, which counts as stable: only finished versions (D25) |
+| GitHub tags | `name@version` | Tested versions: git tags `<package>-v<version>` (D2) |
 | `--ref=<branch or tag>` | all but `update` | Everything from that branch or tag, e.g. `main`, or a work branch to test several changed packages together |
 | `--from=<folder>` | `install`, `search`, `pack` | A folder with one folder per package, like `packages/` here, or a disk written by `pk pack` |
 | this computer | `pack` (default) | What is installed here; works offline |
 
-`name@version` takes that tagged version. For the tags, pk asks
-GitHub's API (`git/matching-refs/tags/`) once per command. Without
-login GitHub allows 60 such requests per hour and IP; on a server all
-computers share one.
+For main, pk reads each package's `package.cfg` directly
+(`raw.githubusercontent.com`), with no API request; GitHub may serve
+the old state for up to 5 minutes after a merge (`Cache-Control:
+max-age=300`, seen from a PC). `name@version` takes that tagged
+version; for the tags, pk asks GitHub's API (`git/matching-refs/tags/`)
+once per command. Without login GitHub allows 60 such requests per
+hour and IP; on a server all computers share one. `search` lists the
+packages on main with one API request.
 
 ## install
 
-- Without a version, each package comes from its newest tag. Each
-  dependency (`depends` in `package.cfg`, D15) comes from its newest tag
-  that fits the version asked for (D16): `counter 0.1.0` needing
-  `ui 0.1.0` gets `ui 0.1.3` if that is tagged. Without a fitting tag,
-  from where the package that needs it came from, with a warning.
+- Without a version, each package and its dependencies (`depends` in
+  `package.cfg`, D15) come from main (D27).
+- With `name@version`, that package comes from its tag; each dependency
+  from its newest tag that fits the version asked for (D16):
+  `counter@0.1.0` needing `ui 0.1.0` gets `ui 0.1.3` if that is tagged.
+  Without a fitting tag, from where the package that needs it came
+  from, with a warning.
 - Missing dependencies are installed first, recursively. An installed
   dependency that is older than asked for is replaced; one that is newer
   than fits stays, with a warning, as going back could break the
@@ -78,11 +85,12 @@ computers share one.
 
 ## update
 
-- Installs the newest compatible tag (D16) of every installed package,
-  or of those named: `ui 0.1.0` to `0.1.3`, not to `0.2.0`. Shows the
-  list and asks first; `--yes` does not ask.
+- Installs the version on main (D27) of every installed package, or of
+  those named, if it is newer and compatible (D16): `ui 0.1.0` to
+  `0.1.3`, not to `0.2.0`. Shows the list and asks first; `--yes` does
+  not ask.
 - A newer version that is not compatible is only shown; install it on
-  purpose with `pk install ui@0.2.0`.
+  purpose with `pk install ui`.
 - Dependencies that the new versions need newer come along. pk itself
   comes last; it can replace its own file while it runs, as OpenOS
   reads a program whole before running it (read in OpenOS 1.8.9,
@@ -103,11 +111,11 @@ computers share one.
 
 ## search
 
-- `pk search` lists all tested packages (those with a tag), with
+- `pk search` lists all packages on main, with
   version, installed version in brackets and description.
   `pk search <text>` only those whose name or description contains the
   text.
-- `--ref=main` lists the packages on a branch instead, also untested
+- `--ref=<branch>` lists the packages on another branch instead, also untested
   ones (GitHub API `contents/packages`); `--from` those in a folder or
   on a disk.
 
@@ -117,8 +125,8 @@ computers share one.
   for those that came only as a dependency, `(dev)` for development
   versions, and newer versions as known from the last time pk asked
   GitHub (`/etc/pk/latest.cfg`).
-- `install`, `search` and `update` ask GitHub for the tags anyway; after
-  them pk says which packages can be updated.
+- `install`, `search` and `update` ask GitHub anyway; after them pk says
+  which packages can be updated.
 - `pk check` says it on request. `pk check --on` adds the line
   `pk check --quiet` to `/home/.shrc`, which OpenOS runs at every shell
   start (read in OpenOS 1.8.9, `/etc/profile.lua`); `--off` removes it.
@@ -223,7 +231,7 @@ start at every boot (read in OpenOS 1.8.9, `bin/rc.lua`).
 - pk **never turns a service on.** One package may serve clients and
   servers alike, so after installing pk only says how:
   `rc <name> enable; rc <name> start`, or the package's own command
-  (e.g. `auth serve on`).
+  (e.g. `auth-server on`), or offers the package's setup (below).
 - **Before removing a service file** (uninstall, or an update whose new
   version no longer has it), pk stops the service and turns it off
   (`rc <name> disable`). Otherwise OpenOS would report at every boot
@@ -234,6 +242,29 @@ start at every boot (read in OpenOS 1.8.9, `bin/rc.lua`).
 - `rc <name> enable` and `disable` rewrite `/etc/rc.cfg`; comments in
   it are lost (OpenOS behaviour).
 
+## Setup
+
+A package may name a setup command in its `package.cfg`:
+
+```lua
+setup = { command = "dns server",
+          text = "find the dns server and trust it (this computer does not become one)" },
+```
+
+After installing such a package **for the first time**, pk offers it:
+
+```
+Set up dns: find the dns server and trust it (this computer does not become one)? (runs: dns server) [Y/n]
+```
+
+- pk runs the command as if typed, and only after asking. It runs no
+  other code of a package.
+- Packages named on the command line come first, then dependencies:
+  `pk install dns-server` makes this computer a dns server before dns
+  looks for one.
+- With `--yes`, or when a library that a program already loaded was
+  replaced (it stays old until reboot), pk only says the command.
+
 ## Development versions
 
 Work branches carry versions like `0.1.3-dev.2` (D25), e.g. with
@@ -241,11 +272,11 @@ Work branches carry versions like `0.1.3-dev.2` (D25), e.g. with
 warn about them, and `pk list` marks them `(dev)`.
 
 `pk update --stable` replaces every installed development version with
-the newest tag of its line (D16): `0.1.3-dev.2` becomes `0.1.3` if that
-is tagged, else the newest before it, e.g. `0.1.2`. Without a tag in
-that line, the package stays, with a warning. The plain `pk update`
-moves from `0.1.3-dev.2` to `0.1.3` anyway once that is tagged, as a
-version with a suffix comes before the one without.
+the version on main (D27): `0.1.3-dev.2` becomes `0.1.3` once that is
+merged, or goes back to e.g. `0.1.2` before. A package not on main
+stays, with a warning. The plain `pk update` moves from `0.1.3-dev.2`
+to `0.1.3` anyway once that is on main, as a version with a suffix
+comes before the one without.
 
 ## What is installed
 

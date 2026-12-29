@@ -157,3 +157,37 @@ test("a server on this computer is asked directly", function()
   local answer = client:request(nil, "echo")
   eq(answer[2], CLIENT); eq(answer[3], "echo")
 end)
+
+test("pin: a first contact must be trusted; a changed address is refused", function()
+  reset()
+  local saved = {}
+  provide("serialization", {
+    unserialize = function(s) return load("return " .. s)() end,
+    serialize = function(t)
+      local parts = {}
+      for name, address in pairs(t.trusted or {}) do
+        parts[#parts + 1] = string.format("[%q] = %q", name, address)
+      end
+      return "{ trusted = {" .. table.concat(parts, ", ") .. "} }"
+    end,
+  })
+  provide("filesystem", { makeDirectory = function() end, path = function(p) return p end })
+  local path = os.tmpname()
+  local REAL = "s1000000-0000-4000-8000-000000000001"
+  local FAKE = "f0000000-0000-4000-8000-00000000000f"
+  startServer(REAL, "dns.pk")
+  local client = net.client(proto, { config = path, pin = true })
+  local none, reason, list = client:server()
+  eq(none, nil); eq(reason, "untrusted"); eq(list[1].address, REAL)
+  client:trust("dns.pk", REAL)
+  eq(client:server().address, REAL, "trusted now")
+  eq(client:trusted()["dns.pk"], REAL)
+  startServer(FAKE, "dns.pk")
+  client:forget()
+  eq(client:server().address, REAL, "a fake of the same name is ignored")
+  servers[REAL] = nil
+  client:forget()
+  none, reason, list = client:server()
+  eq(reason, "changed"); eq(list[1].address, FAKE); eq(list[1].trusted, REAL)
+  os.remove(path)
+end)

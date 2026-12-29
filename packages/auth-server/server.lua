@@ -189,6 +189,17 @@ function handlers.who(self, sender, m, now)
   return { "err", "unknown" }
 end
 
+-- account, name -> ok, account  /  err, "unknown"
+-- Whether an account exists, e.g. to warn about a typo; login tells
+-- the same with "unknown".
+function handlers.account(self, sender, m)
+  local name = protocol.normalize(m[1])
+  if name and self.data.accounts[name] then
+    return { "ok", name }
+  end
+  return { "err", "unknown" }
+end
+
 -- login, account, password, permanent -> ok, account  /  err, why
 function handlers.login(self, sender, m, now)
   local name = protocol.normalize(m[1])

@@ -8,6 +8,8 @@
 --   logout                            -> ok, account
 --   passwd old new                    -> ok            / err, why
 --   new account password              -> ok, account   / err, why
+--   account name                      -> ok, account   / err, "unknown"
+--                                        (whether it exists; login tells it too)
 
 local net = require("pk.net")
 
