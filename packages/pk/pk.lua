@@ -32,6 +32,12 @@
 --            (uninstall, or an update that drops it) pk stops it and
 --            turns it off; after updating one that is on it asks for a
 --            reboot.
+-- setup      a package may name a setup command in package.cfg:
+--              setup = { command = "dns server", text = "find ... and trust it" }
+--            After installing it for the first time, pk offers it
+--            ("Set up dns: <text>? [Y/n]") and runs it as if typed; not
+--            with --yes, and not when a library that is in use was
+--            replaced (then after a reboot). pk runs no other code.
 -- uninstall  deletes the files of each package. Refuses if another
 --            installed package depends on it, unless --force. With --deps
 --            it offers to remove dependencies that nothing needs any more
@@ -584,6 +590,10 @@ local function install(source, wanted, keepNewer, autoOf)
 
   local final = {}   -- the version each package has after this run
   local devs = {}    -- development versions installed in this run
+  -- setup commands of packages new on this computer; those named first,
+  -- e.g. a dns server set up first needs no trust in another one
+  local setups = {named = {}, deps = {}}
+  local stale = false -- a library in use was replaced: reboot first
   for _, cfg in ipairs(order) do
     local name, have = cfg.name, installed[cfg.name]
     if cfg.kept or (have and keepNewer and (compare(have.version, cfg.version) or -1) >= 0) then
@@ -628,6 +638,19 @@ local function install(source, wanted, keepNewer, autoOf)
         if name == "pk" and not have then
           io.write("Tip: pk check --on shows available updates when the shell starts.\n")
         end
+        if not have and type(cfg.setup) == "table" and type(cfg.setup.command) == "string" then
+          local list = named[name] and setups.named or setups.deps
+          list[#list + 1] = {name = name, command = cfg.setup.command, text = cfg.setup.text}
+        end
+        -- a replaced library that a program already loaded stays old
+        -- until reboot (require keeps it; read in OpenOS 1.8.9,
+        -- lib/package.lua)
+        if have then
+          for _, target in pairs(cfg.files or {}) do
+            local module = target:match("^/usr/lib/(.+)%.lua$")
+            if module and package.loaded[(module:gsub("/", "."))] then stale = true end
+          end
+        end
       else
         failed = failed + 1
       end
@@ -640,8 +663,11 @@ local function install(source, wanted, keepNewer, autoOf)
     end
   end
   for _, cfg in ipairs(devs) do warnDev(cfg.name, cfg.version) end
-  return failed
+  local all = setups.named
+  for _, s in ipairs(setups.deps) do all[#all + 1] = s end
+  return failed, all, stale
 end
+
 
 ---------------------------------------------------------------- uninstall
 
@@ -698,6 +724,20 @@ end
 local function askYes(question)
   io.write(question .. " [Y/n] ")
   return ((io.read() or "n") .. "y"):match("^%s*[Yy]") ~= nil
+end
+
+-- Offers the setup commands of newly installed packages.
+local function offerSetups(setups, stale, options)
+  for _, s in ipairs(setups) do
+    local what = s.text and (": " .. s.text) or ""
+    if stale or options.yes then
+      io.write("To set up " .. s.name .. what .. (stale and ", after reboot" or "") .. ": " .. s.command .. "\n")
+    elseif askYes("Set up " .. s.name .. what .. "? (runs: " .. s.command .. ")") then
+      shell.execute(s.command)
+    else
+      io.write("Later: " .. s.command .. "\n")
+    end
+  end
 end
 
 -- A checkbox menu in the terminal. items: {label, on}. Changes on and
@@ -1272,11 +1312,12 @@ if command == "install" then
     autoOf = function() return false end
   end
   io.write("from " .. source.label .. "\n")
-  local failed = install(source, wanted, keepNewer, autoOf)
+  local failed, setups, stale = install(source, wanted, keepNewer, autoOf)
   if failed > 0 then
     io.stderr:write(failed .. " failed.\n")
   else
     io.write("Done. Type reboot before using a new or changed library.\n")
+    offerSetups(setups, stale, options)
   end
   notice()
 

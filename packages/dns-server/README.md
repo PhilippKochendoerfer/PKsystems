@@ -22,11 +22,13 @@ pk install dns-server
 dns-server on                     # now and at every boot (rc dnsd)
 dns-server on --name=amt          # with a name (default pksystems)
 dns-server on --auth=pksystems    # the auth server it trusts
-dns-server on --name=dns.pk --owner=philipp
+dns-server on --name=dns.pk --owner=alice
                                   # also enters dns.pk for this computer,
-                                  # and pk owned by philipp
+                                  # and pk owned by alice
 dns-server status
 dns-server list [ACCOUNT]
+dns-server owner DOMAIN [ACCOUNT] # who owns a domain; a new one is held
+                                  # without address
 dns-server add NAME [ADDRESS] [--owner=ACCOUNT]   # no login, no rules;
                                   # --owner: the owner of NAME's domain
 dns-server remove NAME
@@ -39,8 +41,8 @@ Setting up, e.g. with auth-server on the same computer:
 
 ```sh
 auth-server on --name=auth.pk
-dns-server on --name=dns.pk --auth=auth.pk --owner=philipp
-dns-server add auth.pk            # this computer's card; pk stays philipp's
+dns-server on --name=dns.pk --auth=auth.pk --owner=alice
+dns-server add auth.pk            # this computer's card; pk stays alice's
 ```
 
 `on --name=NAME` enters NAME for this computer's card if it is free (or

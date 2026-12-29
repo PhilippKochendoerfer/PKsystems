@@ -8,7 +8,7 @@
 --   local s = server.new{ name = "pksystems", data = savedTable,
 --                         save = function(data) ... end,
 --                         auth = "amt",  -- the auth server it trusts (nil: the only one)
---                         admins = { "philipp" }, -- may change every name
+--                         admins = { "alice" }, -- may change every name
 --                         who = function(address, callback) ... end }
 --   s:handle(sender, message, now, reply)
 --
@@ -130,6 +130,24 @@ function server:add(name, address, owner)
     return nil, "bad address"
   end
   return put(self, stored, address:lower(), owner)
+end
+
+-- On this computer, by the admin: makes owner (nil: none) the owner of
+-- a domain; a missing one is held without address. Returns the domain,
+-- or nil and why.
+function server:setOwner(name, owner)
+  local stored, why = protocol.normalize(name)
+  if not stored then
+    return nil, why
+  end
+  if protocol.domain(stored) ~= stored then
+    return nil, "not a domain"
+  end
+  local entry = self.data.names[stored] or {}
+  entry.owner = owner
+  self.data.names[stored] = entry
+  self.save(self.data)
+  return stored
 end
 
 -- Removes a name; a domain with all its subdomains. With account, only

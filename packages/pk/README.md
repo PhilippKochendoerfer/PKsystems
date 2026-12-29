@@ -3,7 +3,7 @@
 The package manager of PKsystems: installs, updates, removes, finds and
 packs packages of this repository on an OpenComputers machine (#11).
 
-Version 0.1.1. Needs OpenOS; an internet card for GitHub. In game:
+Version 0.1.2 (in development). Needs OpenOS; an internet card for GitHub. In game:
 `man pk`.
 
 - [First install](#first-install)
@@ -223,7 +223,7 @@ start at every boot (read in OpenOS 1.8.9, `bin/rc.lua`).
 - pk **never turns a service on.** One package may serve clients and
   servers alike, so after installing pk only says how:
   `rc <name> enable; rc <name> start`, or the package's own command
-  (e.g. `auth serve on`).
+  (e.g. `auth-server on`), or offers the package's setup (below).
 - **Before removing a service file** (uninstall, or an update whose new
   version no longer has it), pk stops the service and turns it off
   (`rc <name> disable`). Otherwise OpenOS would report at every boot
@@ -233,6 +233,29 @@ start at every boot (read in OpenOS 1.8.9, `bin/rc.lua`).
   restart alone would run the old version.
 - `rc <name> enable` and `disable` rewrite `/etc/rc.cfg`; comments in
   it are lost (OpenOS behaviour).
+
+## Setup
+
+A package may name a setup command in its `package.cfg`:
+
+```lua
+setup = { command = "dns server",
+          text = "find the dns server and trust it (this computer does not become one)" },
+```
+
+After installing such a package **for the first time**, pk offers it:
+
+```
+Set up dns: find the dns server and trust it (this computer does not become one)? (runs: dns server) [Y/n]
+```
+
+- pk runs the command as if typed, and only after asking. It runs no
+  other code of a package.
+- Packages named on the command line come first, then dependencies:
+  `pk install dns-server` makes this computer a dns server before dns
+  looks for one.
+- With `--yes`, or when a library that a program already loaded was
+  replaced (it stays old until reboot), pk only says the command.
 
 ## Development versions
 

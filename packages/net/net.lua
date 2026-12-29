@@ -133,6 +133,13 @@ local function readTable(path)
   return require("serialization").unserialize(text) or {}
 end
 
+local function writeTable(path, data)
+  lib.filesystem.makeDirectory(lib.filesystem.path(path))
+  local file = assert(io.open(path, "w"))
+  file:write(require("serialization").serialize(data))
+  file:close()
+end
+
 -- A short form of a server for showing: "pksystems (3f2a9c1e)".
 function net.describe(server)
   return (server.name or "?") .. " (" .. server.address:sub(1, 8)
@@ -158,6 +165,12 @@ Client.__index = Client
 --            `realm` (a server name), e.g. "/etc/pk/auth.cfg"
 --   here     function returning the server running on this computer, or
 --            nil; it has `name` and `handle(from, msg, now)`
+--   pin      true: use a server found by broadcast only once it is
+--            trusted, i.e. its address is kept under its name in
+--            `trusted` in the config (client:trust); a trusted name that
+--            answers from another address is refused ("changed"). The
+--            sender address cannot be faked, so after this first
+--            contact nothing can pose as the server (#45).
 -- A client keeps the servers it found until reboot, as OpenOS shares
 -- loaded modules between programs (read in OpenOS 1.8.9, lib/package.lua).
 function net.client(proto, options)
@@ -166,6 +179,7 @@ function net.client(proto, options)
     proto = proto,
     config = options.config,
     here = options.here or function() end,
+    pin = options.pin == true,
     found = {}, -- server name (or "") -> { address = ..., name = ... }
   }, Client)
 end
@@ -230,8 +244,32 @@ function Client:known(at)
   return self.found[key], key, at
 end
 
--- Picks the only server of those that answered, and keeps it.
+-- Picks the only server of those that answered, and keeps it. With pin:
+-- a trusted one first; refuses "changed" (a trusted name from another
+-- address) and "untrusted" (a first contact), with the servers.
 function Client:choose(key, servers)
+  if self.pin then
+    local trusted = readTable(self.config).trusted or {}
+    local good = {}
+    for _, s in ipairs(servers) do
+      if s.name and trusted[s.name] == s.address then
+        good[#good + 1] = s
+      end
+    end
+    if #good == 1 then
+      servers = good
+    else
+      for _, s in ipairs(servers) do
+        if s.name and trusted[s.name] and trusted[s.name] ~= s.address then
+          s.trusted = trusted[s.name]
+          return nil, "changed", { s }
+        end
+      end
+      if #servers == 1 and not (servers[1].name and trusted[servers[1].name]) then
+        return nil, "untrusted", servers
+      end
+    end
+  end
   if #servers == 0 then
     return nil, "noserver"
   end
@@ -248,6 +286,21 @@ end
 -- Forget the servers found before, e.g. after one stopped answering.
 function Client:forget()
   self.found = {}
+end
+
+-- Trusts `address` as the server named `name` from now on (pin), kept
+-- in the config; address nil: no longer.
+function Client:trust(name, address)
+  local config = readTable(self.config)
+  config.trusted = config.trusted or {}
+  config.trusted[name] = address
+  writeTable(self.config, config)
+  self:forget()
+end
+
+-- The trusted servers: name -> address.
+function Client:trusted()
+  return readTable(self.config).trusted or {}
 end
 
 -- Sends a request to the server `at` (nil: the default one) and returns

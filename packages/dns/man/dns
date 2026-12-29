@@ -6,6 +6,8 @@ SYNOPSIS
   dns register [--at=NAME] NAME [ADDRESS]
   dns remove [--at=NAME] NAME
   dns server [--at=NAME]
+  dns trust [NAME ADDRESS]
+  dns trust --remove NAME
 
   --at=NAME chooses the dns server by name when several answer.
   Every command shows which dns server it uses.
@@ -35,6 +37,15 @@ DESCRIPTION
 
   server
     Shows which dns server is used.
+
+  trust
+    Lists the trusted dns servers, trusts one, or no longer.
+
+TRUST
+  The dns server vouches for every other address, so the first
+  contact shows its full address and asks whether to trust it.
+  Compare it with the address your admin shows. If a trusted name
+  later answers from another address, dns refuses with a warning.
 
 NAMES
   Parts between dots, at most 3, e.g. shop.amt. Each part: a-z, 0-9

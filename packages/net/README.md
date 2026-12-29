@@ -41,6 +41,9 @@ service:stop()
 - **Who sent it** is the address of the sending card, set by the game;
   programs cannot choose it (`server/component/NetworkCard.scala`).
   Services build on that.
+- **Pinning** (`pin = true`, used by dns): a server found by broadcast
+  is used only once its address is trusted under its name
+  (`client:trust`); otherwise `nil, "untrusted"` or `"changed"`.
 - **Finding a server** (D26): a server on this computer; else `server`
   (an address) in the service's settings file; else one found before;
   else a broadcast `where [name]`, waiting 2 seconds. With several

@@ -15,8 +15,30 @@ local function fail(text)
   os.exit(1)
 end
 
+-- A first contact: show the full address to compare (e.g. with a sign
+-- of the admin) and ask. A changed address: refuse, say how to go on.
 local function where()
-  local server, text = dns.choose(at)
+  local server, text, reason, servers = dns.choose(at)
+  if not server and reason == "untrusted" then
+    local s = servers[1]
+    print("First contact with dns server " .. tostring(s.name) .. ":")
+    print("  " .. s.address)
+    print("Compare it with the address your admin shows. Anyone can run a")
+    print("server of this name; trust only the right one.")
+    io.write("Trust it? [y/N] ")
+    local answer = io.read()
+    if not (answer and answer:lower():match("^%s*y")) then
+      fail("not trusted")
+    end
+    dns.trust(s.name, s.address)
+    server, text = dns.choose(at)
+  elseif not server and reason == "changed" then
+    local s = servers[1]
+    io.stderr:write("dns: WARNING: dns server " .. tostring(s.name) .. " answers from\n  " .. s.address
+      .. "\nbut the trusted one is\n  " .. s.trusted .. "\n"
+      .. "It may be a fake. If your admin moved it: dns trust " .. tostring(s.name) .. " " .. s.address .. "\n")
+    os.exit(1)
+  end
   if not server then
     fail(text)
   end
@@ -68,11 +90,37 @@ elseif command == "remove" and args[2] then
 elseif command == "server" then
   where()
 
+elseif command == "trust" then
+  if options.remove and args[2] then
+    dns.trust(args[2], nil)
+    print("No longer trusted: " .. args[2])
+  elseif args[2] and args[3] then
+    local good, why = dns.trust(args[2], args[3])
+    if not good then
+      fail(dns.explain(why))
+    end
+    print("Trusted " .. args[2] .. " = " .. args[3]:lower())
+  elseif args[2] then
+    fail("dns trust NAME ADDRESS")
+  else
+    local list = dns.trusted()
+    local any = false
+    for name, address in pairs(list) do
+      print(name .. "  " .. address)
+      any = true
+    end
+    if not any then
+      print("No dns server trusted yet; the first contact asks.")
+    end
+  end
+
 else
   print("Usage: dns lookup NAME               the card address of a name")
   print("       dns register NAME [ADDRESS]   give NAME to this computer (or ADDRESS)")
   print("       dns remove NAME")
   print("       dns server                    which dns server is used")
+  print("       dns trust [NAME ADDRESS]      trust a dns server (e.g. from a sign)")
+  print("       dns trust --remove NAME")
   print("       --at=NAME                     choose the dns server, when several answer")
   print("The dns server itself: dns-server (package dns-server). See: man dns")
 end

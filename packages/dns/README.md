@@ -21,7 +21,27 @@ dns register shop.amt            # give the name to this computer
 dns register shop.amt ADDRESS    # ... or to another card
 dns remove shop.amt
 dns server                       # which dns server is used
+dns trust                        # the dns servers this computer trusts
+dns trust dns.pk ADDRESS         # trust one, e.g. from your admin's sign
+dns trust --remove dns.pk
 ```
+
+## Trusting the dns server
+
+The dns server vouches for every other address, so it must be the real
+one. The sender address of a message cannot be faked (read in
+OpenComputers master-MC1.12, `server/component/NetworkCard.scala`):
+once this computer knows the right address, nothing can pose as the
+server. Only the first contact is open, as anyone can run a server of
+the same name.
+
+So the first `dns` command shows the server's full address and asks
+whether to trust it: compare it with the address your admin shows. The
+address is kept in `/etc/pk/dns.cfg`. If the name later answers from
+another address, `dns` refuses with a warning; a trusted server is
+used even when a fake of the same name answers too. Programs get
+`nil, "untrusted", {server}` and can ask their player, then call
+`dns.trust(name, address)`.
 
 `register` and `remove` need this computer to be logged in at the auth
 server the dns server trusts (package auth). If it is not, `dns` offers
@@ -45,7 +65,7 @@ When several dns servers answer, choose one with `--at=NAME`.
   address yet. Steps in between (`shop.amt`) need not exist.
 - Removing a domain removes every name below it.
 - No names are reserved: whoever runs the dns server takes `pk` first,
-  e.g. `dns-server on --name=dns.pk --owner=philipp`.
+  e.g. `dns-server on --name=dns.pk --owner=alice`.
 
 ## For programs
 
@@ -77,4 +97,4 @@ of dns-server); not yet in game.
 
 | Path | What |
 |---|---|
-| `/etc/pk/dns.cfg` | settings: `server` (an address), `realm` (a server name) |
+| `/etc/pk/dns.cfg` | settings: `server` (an address), `realm` (a server name), `trusted` (name -> address) |

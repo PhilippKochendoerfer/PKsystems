@@ -115,6 +115,12 @@ DESCRIPTION
   removing such a file, pk stops the service and turns it off. After
   updating a service that is on, type reboot.
 
+SETUP
+  A package may name a setup command (setup in package.cfg). After
+  installing it for the first time, pk asks whether to run it, e.g.
+  "Set up dns: find the dns server and trust it? (runs: dns server)".
+  Not with --yes. pk runs no other code of a package.
+
   What is installed is kept in /etc/pk/installed/, one file per
   package. After installing a library, type reboot: libraries stay
   loaded until then.

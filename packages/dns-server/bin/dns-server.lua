@@ -153,6 +153,25 @@ elseif command == "add" then
   end
   print(name .. " -> " .. s.data.names[name].address .. "  (" .. (s:owner(name) or "no owner") .. ")")
 
+elseif command == "owner" then
+  local s = running()
+  if not args[2] then
+    fail("owner DOMAIN [ACCOUNT]")
+  end
+  if args[3] then
+    local name, reason = s:setOwner(args[2], account(args[3]))
+    if not name then
+      fail(dns.explain(reason))
+    end
+  end
+  local entry = s:lookup(args[2])
+  if not entry then
+    fail(dns.explain("unknown"))
+  end
+  local stored = dns.normalize(args[2])
+  print(stored .. "  owner " .. (s:owner(stored) or "none")
+    .. (entry.address and "" or "  (no address)"))
+
 elseif command == "admin" then
   local config = readConfig()
   local admins = config.admins or {}
@@ -202,6 +221,8 @@ elseif command ~= "on" and command ~= "off" then
   print("       dns-server list [ACCOUNT]")
   print("       dns-server add NAME [ADDRESS] [--owner=ACCOUNT]")
   print("                         no login, no rules; ADDRESS: this computer")
+  print("       dns-server owner DOMAIN [ACCOUNT]")
+  print("                         who owns a domain; a new one gets no address")
   print("       dns-server remove NAME")
   print("       dns-server admin [add|remove ACCOUNT]")
   print("                         accounts that may change every name remotely")

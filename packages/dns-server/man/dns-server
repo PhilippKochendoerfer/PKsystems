@@ -7,6 +7,7 @@ SYNOPSIS
   dns-server status
   dns-server list [ACCOUNT]
   dns-server add NAME [ADDRESS] [--owner=ACCOUNT]
+  dns-server owner DOMAIN [ACCOUNT]
   dns-server remove NAME
   dns-server admin [add|remove ACCOUNT]
 
@@ -43,6 +44,11 @@ DESCRIPTION
     makes ACCOUNT the owner of NAME's domain. Warns if the auth server
     does not know the account.
 
+  owner
+    Shows or sets the owner of a domain (one part, e.g. pk); every
+    name below it belongs to that owner. A domain that does not exist
+    yet is held without address.
+
   admin
     Lists the admins; adds or removes one. Admins are accounts that
     may change and remove every name over the network, once logged
@@ -62,7 +68,7 @@ FILES
     The OpenOS rc service.
 
 EXAMPLES
-  dns-server on --name=dns.pk --auth=auth.pk --owner=philipp
+  dns-server on --name=dns.pk --auth=auth.pk --owner=alice
     Makes this computer the dns server dns.pk, trusting the auth
     server auth.pk; enters dns.pk for this computer, and pk belongs
-    to philipp.
+    to alice.

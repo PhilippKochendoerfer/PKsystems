@@ -29,7 +29,9 @@ local function localServer()
   return type(server) == "table" and server.running or nil
 end
 
-local client = net.client(protocol, { config = dns.CONFIG, here = localServer })
+-- pin: a dns server found by broadcast is used only once trusted; it
+-- vouches for every other address, so it must be the real one (#45).
+local client = net.client(protocol, { config = dns.CONFIG, here = localServer, pin = true })
 
 -- Kept until reboot: OpenOS shares loaded modules between programs
 -- (read in OpenOS 1.8.9, lib/package.lua).
@@ -51,6 +53,23 @@ end
 function dns.forget()
   client:forget()
   cache = {}
+end
+
+-- Trusts `address` as the dns server `name` from now on (address nil:
+-- no longer). A program asks its player first: dns.server returns nil,
+-- "untrusted", {server} on a first contact.
+function dns.trust(name, address)
+  if address ~= nil and not protocol.isAddress(address) then
+    return nil, "bad address"
+  end
+  client:trust(name, address and address:lower())
+  cache = {}
+  return true
+end
+
+-- The trusted dns servers: name -> address.
+function dns.trusted()
+  return client:trusted()
 end
 
 -- ok, value -> value, server  /  err, why[, extra] -> nil, why, extra
@@ -112,12 +131,15 @@ end
 
 local REASONS = {
   noserver = "no dns server answers",
+  untrusted = "this dns server is not trusted yet (dns trust)",
+  changed = "the dns server answers from another address than the trusted one",
   several = "several dns servers answer; choose one with --at=NAME",
   timeout = "the dns server does not answer",
   unknown = "no such name",
   denied = "not logged in",
   taken = "this name belongs to someone else",
   ["no address"] = "this domain is taken, but has no address yet",
+  ["not a domain"] = "only a domain (one part, e.g. pk) has an owner",
   noauth = "the dns server cannot reach its auth server",
   ["not owner"] = "this name belongs to someone else",
   ["bad address"] = "that is not a card address",
@@ -127,18 +149,21 @@ function dns.explain(reason)
   return REASONS[reason] or tostring(reason)
 end
 
--- For commands: the server to use, or nil and a text that also lists
--- the servers when several answer.
+-- For commands: the server to use, or nil, a text that also lists the
+-- servers when several answer, the reason and the servers.
 function dns.choose(at)
   local server, reason, servers = dns.server(at)
   if server then
     return server
   end
+  if reason == "untrusted" or reason == "changed" then
+    return nil, dns.explain(reason), reason, servers
+  end
   local text = dns.explain(reason)
   for _, s in ipairs(servers or {}) do
     text = text .. "\n  --at=" .. tostring(s.name) .. "   " .. dns.describe(s)
   end
-  return nil, text
+  return nil, text, reason, servers
 end
 
 return dns
