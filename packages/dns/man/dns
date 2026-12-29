@@ -1,0 +1,55 @@
+NAME
+  dns - names for network cards
+
+SYNOPSIS
+  dns lookup [--at=NAME] NAME
+  dns register [--at=NAME] NAME [ADDRESS]
+  dns remove [--at=NAME] NAME
+  dns server [--at=NAME]
+
+  --at=NAME chooses the dns server by name when several answer.
+  Every command shows which dns server it uses.
+
+SECURITY
+  Not security. Names prevent mistakes; they do not stop a player who
+  wants to get around them. The admin of the dns server can change
+  every name.
+
+DESCRIPTION
+  A dns server keeps which name belongs to which network card. This
+  package is for every computer; the server itself is in package
+  dns-server: see man dns-server.
+
+  lookup
+    Shows the card address of NAME and the account that owns it.
+    Needs no account.
+
+  register
+    Gives NAME to this computer's network card, or to ADDRESS. The
+    name then belongs to your account. Needs this computer to be
+    logged in at the auth server the dns server trusts; if it is not,
+    dns offers to run login.
+
+  remove
+    Removes NAME. Only its owner may.
+
+  server
+    Shows which dns server is used.
+
+NAMES
+  Parts between dots, at most 3, e.g. shop.amt. Each part: a-z, 0-9
+  and -, starts with a letter, at most 32 characters. A name below
+  another one (shop.amt below amt) needs the one above to be free or
+  yours.
+
+FILES
+  /etc/pk/dns.cfg
+    Settings, a Lua table: server = "ADDRESS" (always use this
+    server), realm = "NAME" (the server of this name, when several
+    answer).
+
+EXAMPLES
+  dns register lager.amt
+    Gives the name lager.amt to this computer.
+  dns lookup lager.amt
+    Shows its address.

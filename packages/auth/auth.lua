@@ -4,6 +4,7 @@
 --   auth.login("kochi42", "pw", true)   -- trust this computer until logout
 --   auth.whoami()                       -- "kochi42" or nil
 --   auth.who(address)                   -- whose computer is that?
+--   auth.whoAsync(address, at, fn)      -- the same, without waiting
 --
 -- Errors are nil and a reason: "noserver", "several", "timeout",
 -- "wrong", "unknown", "denied", ...
@@ -130,6 +131,24 @@ function auth.who(address, at)
     whoCache[key] = { name = name, server = server, ends = now + protocol.WHO_TTL }
   end
   return name, server
+end
+
+-- As who, but returns at once and calls callback(account, server) or
+-- callback(nil, why) later: for services that must not wait, such as
+-- dns asking who sent a message (see pk.net requestAsync).
+function auth.whoAsync(address, at, callback)
+  local key = (at or "") .. "|" .. address
+  local cached = whoCache[key]
+  if cached and computer.uptime() < cached.ends then
+    return callback(cached.name, cached.server)
+  end
+  client:requestAsync(at, function(answer, reason, servers)
+    local name, server = result(answer, reason, servers)
+    if name then
+      whoCache[key] = { name = name, server = server, ends = computer.uptime() + protocol.WHO_TTL }
+    end
+    callback(name, server)
+  end, "who", address)
 end
 
 -- The account this computer is logged in as, and the server; or nil.

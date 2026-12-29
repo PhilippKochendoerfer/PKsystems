@@ -1,0 +1,50 @@
+NAME
+  dns-server - run and manage the dns server of PKsystems
+
+SYNOPSIS
+  dns-server on [--name=NAME] [--auth=NAME]
+  dns-server off
+  dns-server status
+  dns-server list [ACCOUNT]
+  dns-server remove NAME
+
+SECURITY
+  Not security. Names prevent mistakes; they do not stop a player who
+  wants to get around them. As the admin you can change every name.
+
+DESCRIPTION
+  The dns server keeps which name belongs to which network card.
+  Players use the commands of package dns.
+
+  on
+    Runs the server on this computer, now and at every boot: rc dnsd
+    enable and start. --name=NAME gives it a name (default pksystems),
+    needed only to choose between several servers. --auth=NAME sets
+    the auth server it trusts; without, the only one that answers.
+
+  off
+    Stops it and takes it out of boot.
+
+  status
+    Whether it runs, which auth server it trusts, and whether it
+    starts at boot.
+
+  list, remove
+    Lists the names, all or of one account; removes one.
+
+  The network card needs two open ports, 53 and 54: a wired card or a
+  wireless card from tier 2 on. With auth-server on the same computer,
+  53 is enough.
+
+FILES
+  /etc/pk/dns.cfg
+    Settings, a Lua table: name = "NAME"; auth = "NAME".
+  /etc/pk/dns/names.cfg
+    The names.
+  /etc/rc.d/dnsd.lua
+    The OpenOS rc service.
+
+EXAMPLES
+  dns-server on --name=amt --auth=pksystems
+    Makes this computer the dns server "amt", trusting the auth
+    server "pksystems".

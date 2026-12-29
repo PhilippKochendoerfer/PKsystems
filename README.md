@@ -32,6 +32,8 @@ card, packages come on a disk: insert it and type `install`.
 | [net](packages/net/README.md) | Library, the base of network services: finding a server, requests and answers |
 | [auth](packages/auth/README.md) | Accounts, for every computer: `auth new`, `login`, `logout`, `whoami`, `passwd` |
 | [auth-server](packages/auth-server/README.md) | The auth server that keeps the accounts |
+| [dns](packages/dns/README.md) | Names for network cards: `dns lookup`, `dns register` |
+| [dns-server](packages/dns-server/README.md) | The dns server that keeps the names |
 
 `pk search` lists them in game. In game, `man <program>` explains a
 program, e.g. `man pk`.
