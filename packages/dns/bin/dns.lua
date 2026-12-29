@@ -63,7 +63,7 @@ elseif command == "register" and args[2] then
 elseif command == "remove" and args[2] then
   local server = where()
   local name = withLogin(function() return dns.remove(args[2], server.name) end)
-  print("Removed " .. name .. " at " .. (server.name or "?"))
+  print("Removed " .. name .. (name:find("%.") and "" or " and every name below it") .. " at " .. (server.name or "?"))
 
 elseif command == "server" then
   where()

@@ -8,6 +8,7 @@
 --   local s = server.new{ name = "pksystems", data = savedTable,
 --                         save = function(data) ... end,
 --                         auth = "amt",  -- the auth server it trusts (nil: the only one)
+--                         admins = { "philipp" }, -- may change every name
 --                         who = function(address, callback) ... end }
 --   s:handle(sender, message, now, reply)
 --
@@ -16,9 +17,13 @@
 -- back later (pk.auth.whoAsync), so register and remove answer through
 -- reply.
 --
--- Rules: a name belongs to the account that registered it; only that
--- account may change or remove it. A name below another one ("shop.amt"
--- below "amt") needs the one above to be free or yours.
+-- Rules: only a domain (the last part: "amt" of "shop.amt") has an
+-- owner, the account that registered it first; every subdomain of it
+-- belongs to that owner, who alone may add, change or remove them.
+-- Registering a subdomain of a free domain takes the domain too, as a
+-- placeholder without an address. There are no reserved names: the
+-- admin takes "pk" first. Admins (accounts) may change and remove every
+-- name over the network; on this computer, server:add needs no account.
 --
 -- Not security (D6): this prevents mistakes, not players who want to get
 -- around it.
@@ -32,38 +37,70 @@ function server.new(options)
   local s = setmetatable({}, server)
   s.name = options.name or "pksystems"
   s.data = options.data or {}
-  s.data.names = s.data.names or {} -- name -> { address = ..., owner = account }
+  s.data.names = s.data.names or {} -- name -> { address = ..., owner = account (domains) }
   s.save = options.save or function() end
   s.auth = options.auth
   s.who = options.who or function(_, callback) callback(nil, "noauth") end
+  s:setAdmins(options.admins)
   return s
 end
 
--- The entry of a name: { address, owner }, or nil.
+-- admins: a list of account names.
+function server:setAdmins(admins)
+  self.admins = {}
+  for _, name in ipairs(admins or {}) do
+    self.admins[name] = true
+  end
+end
+
+-- The entry of a name: { address = ... or nil, owner = ... (domains
+-- only) }, or nil.
 function server:lookup(name)
   local stored = protocol.normalize(name)
   return stored and self.data.names[stored]
 end
 
+-- The owner of a name (stored form): the owner of its domain, or nil.
+function server:owner(name)
+  local domain = self.data.names[protocol.domain(name)]
+  return domain and domain.owner
+end
+
 -- Whether `account` may give `name` (stored form) an address.
 function server:allowed(account, name)
-  local entry = self.data.names[name]
-  if entry and entry.owner ~= account then
-    return nil, "taken"
+  if self.admins[account] then
+    return true
   end
-  local above = protocol.parent(name)
-  while above do
-    local e = self.data.names[above]
-    if e and e.owner ~= account then
-      return nil, "above taken"
-    end
-    above = protocol.parent(above)
+  local domain = self.data.names[protocol.domain(name)]
+  if domain and domain.owner ~= account then
+    return nil, "taken"
   end
   return true
 end
 
--- Gives name an address, owned by account. Returns the stored name, or
--- nil and why.
+-- Puts address at name, and makes sure its domain exists: a new domain
+-- gets `owner` (a placeholder without address when name is below it).
+local function put(self, name, address, owner)
+  local key = protocol.domain(name)
+  local domain = self.data.names[key]
+  if not domain then
+    domain = {}
+    self.data.names[key] = domain
+  end
+  if owner ~= nil then
+    domain.owner = owner
+  end
+  if name == key then
+    domain.address = address
+  else
+    self.data.names[name] = { address = address }
+  end
+  self.save(self.data)
+  return name
+end
+
+-- Gives name an address for account (see the rules). Returns the stored
+-- name, or nil and why.
 function server:set(account, name, address)
   local stored, why = protocol.normalize(name)
   if not stored then
@@ -76,34 +113,56 @@ function server:set(account, name, address)
   if not good then
     return nil, reason
   end
-  self.data.names[stored] = { address = address:lower(), owner = account }
-  self.save(self.data)
-  return stored
+  local domain = self.data.names[protocol.domain(stored)]
+  return put(self, stored, address:lower(), not domain and account or nil)
 end
 
--- Removes a name. With account, only the owner may; without, the admin.
+-- On this computer, by the admin: gives name an address, with no account
+-- and no rules. With owner, its domain gets that owner; a new domain
+-- without one has none (then only admins can change it over the
+-- network). Returns the stored name, or nil and why.
+function server:add(name, address, owner)
+  local stored, why = protocol.normalize(name)
+  if not stored then
+    return nil, why
+  end
+  if not protocol.isAddress(address) then
+    return nil, "bad address"
+  end
+  return put(self, stored, address:lower(), owner)
+end
+
+-- Removes a name; a domain with all its subdomains. With account, only
+-- the owner or an admin may; without, the admin on this computer.
+-- Returns the stored name and how many names went, or nil and why.
 function server:remove(name, account)
   local stored, why = protocol.normalize(name)
   if not stored then
     return nil, why
   end
-  local entry = self.data.names[stored]
-  if not entry then
+  if not self.data.names[stored] then
     return nil, "unknown"
   end
-  if account and entry.owner ~= account then
+  if account and self:owner(stored) ~= account and not self.admins[account] then
     return nil, "not owner"
   end
-  self.data.names[stored] = nil
+  local count = 0
+  for other in pairs(self.data.names) do
+    if other == stored or (stored == protocol.domain(stored)
+        and other:sub(-#stored - 1) == "." .. stored) then
+      self.data.names[other] = nil
+      count = count + 1
+    end
+  end
   self.save(self.data)
-  return stored
+  return stored, count
 end
 
 -- Sorted names, all or of one owner.
 function server:list(owner)
   local names = {}
-  for name, entry in pairs(self.data.names) do
-    if not owner or entry.owner == owner then
+  for name in pairs(self.data.names) do
+    if not owner or self:owner(name) == owner then
       names[#names + 1] = name
     end
   end
@@ -144,7 +203,10 @@ function handlers.lookup(self, sender, m)
   if not entry then
     return { "err", "unknown" }
   end
-  return { "ok", entry.address, entry.owner }
+  if not entry.address then
+    return { "err", "no address", self:owner(stored) }
+  end
+  return { "ok", entry.address, self:owner(stored) }
 end
 
 -- register, name, [address] -> ok, name  /  err, why[, auth server]

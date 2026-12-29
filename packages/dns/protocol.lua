@@ -3,7 +3,8 @@
 -- Messages:  "pkdns", 1, op, id, args...  on port 53 (see pk.net).
 --
 --   where [name]              -> here, name
---   lookup name               -> ok, address, owner  / err, "unknown" or why
+--   lookup name               -> ok, address, owner  / err, "unknown",
+--                                "no address" (a domain held without one), why
 --   register name [address]   -> ok, name            / err, why[, auth server]
 --   remove name               -> ok, name            / err, why[, auth server]
 --
@@ -66,9 +67,10 @@ function protocol.normalize(name)
   return name
 end
 
--- The name one level up: "shop.amt" -> "amt", "amt" -> nil.
-function protocol.parent(name)
-  return name:match("^[^.]+%.(.+)$")
+-- The domain of a name, its last part: "kasse.shop.amt" -> "amt".
+-- Only domains have an owner; every name below belongs to it.
+function protocol.domain(name)
+  return name:match("([^.]+)$")
 end
 
 return protocol

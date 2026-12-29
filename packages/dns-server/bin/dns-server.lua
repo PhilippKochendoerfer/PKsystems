@@ -4,6 +4,8 @@
 -- Not security (D6). The admin can read and change everything.
 
 local shell = require("shell")
+local auth = require("pk.auth")
+local accounts = require("pk.auth.protocol")
 local dns = require("pk.dns")
 local server = require("pk.dns.server")
 
@@ -37,24 +39,52 @@ local function running()
   return s
 end
 
--- Keeps settings in /etc/pk/dns.cfg with the other ones.
-local function setConfig(key, value)
-  if not (value:match("^[a-z][a-z0-9%-]*$") and #value <= 32) then
-    fail("names use a-z, 0-9 and -, start with a letter, at most 32 characters")
-  end
-  local serialization = require("serialization")
-  local filesystem = require("filesystem")
-  local config = {}
+-- The settings in /etc/pk/dns.cfg, and writing them back.
+local function readConfig()
   local file = io.open(dns.CONFIG)
-  if file then
-    config = serialization.unserialize(file:read("*a")) or {}
-    file:close()
+  if not file then
+    return {}
   end
-  config[key] = value
-  filesystem.makeDirectory(filesystem.path(dns.CONFIG))
-  file = assert(io.open(dns.CONFIG, "w"))
-  file:write(serialization.serialize(config))
+  local config = require("serialization").unserialize(file:read("*a")) or {}
   file:close()
+  return config
+end
+
+local function writeConfig(config)
+  local filesystem = require("filesystem")
+  filesystem.makeDirectory(filesystem.path(dns.CONFIG))
+  local file = assert(io.open(dns.CONFIG, "w"))
+  file:write(require("serialization").serialize(config))
+  file:close()
+end
+
+local function setConfig(key, value)
+  local stored, why = dns.normalize(value)
+  if not stored then
+    fail(why)
+  end
+  local config = readConfig()
+  config[key] = stored
+  writeConfig(config)
+end
+
+-- An account name in its stored form; warns when the auth server does
+-- not know it, but goes on (a typo is fixed by running the command again).
+local function account(name)
+  local stored, why = accounts.normalize(name)
+  if not stored then
+    fail(why)
+  end
+  local at = readConfig().auth
+  local found, reason = auth.exists(stored, at)
+  if not found then
+    if reason == "unknown" then
+      print("warning: no account \"" .. stored .. "\" at " .. (at or "the auth server") .. " (added anyway)")
+    else
+      print("warning: " .. (at or "the auth server") .. " does not answer, account not checked")
+    end
+  end
+  return stored
 end
 
 if command == "on" then
@@ -73,6 +103,18 @@ if command == "on" then
   end
   if not server.running then
     shell.execute("rc dnsd start")
+  end
+  -- The server's own name, with this computer's card, if it is free.
+  local s = server.running
+  local owner = type(options.owner) == "string" and account(options.owner) or nil
+  if s and type(options.name) == "string" then
+    local entry = s:lookup(s.name)
+    if not entry or not entry.address then
+      s:add(s.name, dns.address(), owner)
+      print(s.name .. " -> " .. dns.address() .. "  (" .. (s:owner(s.name) or "no owner") .. ")")
+    elseif entry.address ~= dns.address() then
+      print("warning: " .. s.name .. " is " .. entry.address .. ", not this computer; left as it is")
+    end
   end
   command = "status"
 
@@ -96,8 +138,47 @@ elseif command == "list" then
   local s = running()
   for _, name in ipairs(s:list(args[2])) do
     local entry = s.data.names[name]
-    print(string.format("%-24s %s  %s", name, entry.address, entry.owner))
+    print(string.format("%-24s %-36s  %s", name, entry.address or "(no address)", s:owner(name) or "-"))
   end
+
+elseif command == "add" then
+  local s = running()
+  if not args[2] then
+    fail("add NAME [ADDRESS] [--owner=ACCOUNT]")
+  end
+  local owner = type(options.owner) == "string" and account(options.owner) or nil
+  local name, reason = s:add(args[2], args[3] or dns.address(), owner)
+  if not name then
+    fail(dns.explain(reason))
+  end
+  print(name .. " -> " .. s.data.names[name].address .. "  (" .. (s:owner(name) or "no owner") .. ")")
+
+elseif command == "admin" then
+  local config = readConfig()
+  local admins = config.admins or {}
+  local action, who = args[2], args[3]
+  if (action == "add" or action == "remove") and who then
+    local name = action == "add" and account(who) or (accounts.normalize(who) or who)
+    local kept = {}
+    for _, a in ipairs(admins) do
+      if a ~= name then
+        kept[#kept + 1] = a
+      end
+    end
+    if action == "add" then
+      kept[#kept + 1] = name
+    end
+    table.sort(kept)
+    admins = kept
+    config.admins = admins
+    writeConfig(config)
+    if server.running then
+      server.running:setAdmins(admins) -- at once, no restart
+    end
+  elseif action then
+    fail("admin [add|remove ACCOUNT]")
+  end
+  print("Admins: " .. (#admins > 0 and table.concat(admins, ", ") or "none (only this computer)"))
 
 elseif command == "remove" then
   local s = running()
@@ -108,15 +189,21 @@ elseif command == "remove" then
   if not ok then
     fail(dns.explain(reason))
   end
-  print("Removed " .. ok .. ".")
+  print("Removed " .. ok .. (reason > 1 and (" and " .. (reason - 1) .. " names below it") or "") .. ".")
 
 elseif command ~= "on" and command ~= "off" then
-  print("Usage: dns-server on [--name=NAME] [--auth=NAME]")
+  print("Usage: dns-server on [--name=NAME] [--auth=NAME] [--owner=ACCOUNT]")
   print("                         run the dns server here, now and at boot;")
-  print("                         --auth: the auth server it trusts")
+  print("                         --name also enters NAME for this computer,")
+  print("                         its domain owned by --owner; --auth: the auth")
+  print("                         server it trusts")
   print("       dns-server off    stop it, and not at boot")
   print("       dns-server status")
   print("       dns-server list [ACCOUNT]")
+  print("       dns-server add NAME [ADDRESS] [--owner=ACCOUNT]")
+  print("                         no login, no rules; ADDRESS: this computer")
   print("       dns-server remove NAME")
+  print("       dns-server admin [add|remove ACCOUNT]")
+  print("                         accounts that may change every name remotely")
   print("See: man dns-server")
 end

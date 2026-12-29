@@ -38,9 +38,11 @@ DESCRIPTION
 
 NAMES
   Parts between dots, at most 3, e.g. shop.amt. Each part: a-z, 0-9
-  and -, starts with a letter, at most 32 characters. A name below
-  another one (shop.amt below amt) needs the one above to be free or
-  yours.
+  and -, starts with a letter, at most 32 characters. Only a domain
+  (the last part: amt of shop.amt) has an owner, whoever registered it
+  first; every name below it belongs to that owner. Registering
+  shop.amt while amt is free takes amt too, without an address.
+  Removing a domain removes every name below it.
 
 FILES
   /etc/pk/dns.cfg

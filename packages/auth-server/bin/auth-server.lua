@@ -39,8 +39,15 @@ end
 
 -- Keeps the server's name in /etc/pk/auth.cfg with the other settings.
 local function setName(name)
-  if not (name:match("^[a-z][a-z0-9%-]*$") and #name <= 32) then
-    fail("names use a-z, 0-9 and -, start with a letter, at most 32 characters")
+  -- The same form as dns names, e.g. auth.pk: parts of a-z, 0-9 and -
+  -- that start with a letter, between dots; at most 64 characters.
+  name = name:lower()
+  local good = #name <= 64
+  for part in (name .. "."):gmatch("(.-)%.") do
+    good = good and part:match("^[a-z][a-z0-9%-]*$") ~= nil
+  end
+  if not good then
+    fail("names are like auth.pk: parts of a-z, 0-9 and -, starting with a letter")
   end
   local serialization = require("serialization")
   local filesystem = require("filesystem")

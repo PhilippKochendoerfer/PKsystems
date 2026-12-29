@@ -11,7 +11,8 @@
 --
 -- Settings in /etc/pk/dns.cfg: name = "pksystems" (the server's name),
 -- auth = "NAME" (the auth server it trusts; nil: the only one that
--- answers). Names are kept in /etc/pk/dns/names.cfg.
+-- answers), admins = { "ACCOUNT", ... } (may change every name). Names
+-- are kept in /etc/pk/dns/names.cfg.
 --
 -- The card needs two ports open, 53 (dns) and 54 (answers of the auth
 -- server), unless the auth server runs on this computer: a tier 1
@@ -62,6 +63,7 @@ function start()
   local s = server.new({
     name = config.name,
     auth = config.auth,
+    admins = config.admins,
     data = readTable(DATA),
     save = save,
     who = function(address, callback)

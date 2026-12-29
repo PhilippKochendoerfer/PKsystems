@@ -151,6 +151,12 @@ function auth.whoAsync(address, at, callback)
   end, "who", address)
 end
 
+-- Whether an account exists: its stored name and the server, or nil
+-- and why ("unknown": no such account).
+function auth.exists(name, at)
+  return result(auth.request(at, "account", name))
+end
+
 -- The account this computer is logged in as, and the server; or nil.
 function auth.whoami(at)
   whoCache[(at or "") .. "|" .. auth.address()] = nil

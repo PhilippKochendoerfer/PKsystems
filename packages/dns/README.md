@@ -36,10 +36,16 @@ When several dns servers answer, choose one with `--at=NAME`.
   `-`, at most 32 characters; the whole name at most 64. Stored in lower
   case.
 - A name must not look like a card address.
-- A name belongs to the account that registered it; only that account
-  may change or remove it.
-- A name below another one (`shop.amt` below `amt`) needs the one above
-  to be free or yours.
+- Only a **domain** (the last part: `amt` of `shop.amt`) has an owner:
+  the account that registered it first.
+- Every **subdomain** (`shop.amt`, `kasse.shop.amt`) belongs to the
+  owner of its domain; only that owner may add, change or remove them.
+- Registering a subdomain of a free domain takes the domain too, without
+  an address: `dns lookup amt` then says the domain is taken but has no
+  address yet. Steps in between (`shop.amt`) need not exist.
+- Removing a domain removes every name below it.
+- No names are reserved: whoever runs the dns server takes `pk` first,
+  e.g. `dns-server on --name=dns.pk --owner=philipp`.
 
 ## For programs
 

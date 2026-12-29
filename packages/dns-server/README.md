@@ -9,7 +9,9 @@ also installs dns, auth and net. In game: `man dns-server`.
 
 > **Not security.** Names prevent mistakes; they do not stop a player
 > who wants to get around them (D6). As the admin you can read and
-> change every name.
+> change every name, and so can **anyone who gets to the server
+> computer**: protect it in the game (a locked room, a protected area),
+> not in software.
 
 ## Use
 
@@ -20,11 +22,35 @@ pk install dns-server
 dns-server on                     # now and at every boot (rc dnsd)
 dns-server on --name=amt          # with a name (default pksystems)
 dns-server on --auth=pksystems    # the auth server it trusts
+dns-server on --name=dns.pk --owner=philipp
+                                  # also enters dns.pk for this computer,
+                                  # and pk owned by philipp
 dns-server status
 dns-server list [ACCOUNT]
+dns-server add NAME [ADDRESS] [--owner=ACCOUNT]   # no login, no rules;
+                                  # --owner: the owner of NAME's domain
 dns-server remove NAME
+dns-server admin add ACCOUNT      # may change every name remotely
+dns-server admin remove ACCOUNT
 dns-server off
 ```
+
+Setting up, e.g. with auth-server on the same computer:
+
+```sh
+auth-server on --name=auth.pk
+dns-server on --name=dns.pk --auth=auth.pk --owner=philipp
+dns-server add auth.pk            # this computer's card; pk stays philipp's
+```
+
+`on --name=NAME` enters NAME for this computer's card if it is free (or
+held without address); its domain gets the owner of `--owner`. Names
+belong to the owner of their domain (see [dns](../dns/)).
+
+`add` works without auth, so it also works before the auth server
+runs. `--owner` and `admin add` warn when the auth server does not know
+the account, or does not answer, and go on: a typo is fixed by running
+the command again.
 
 Without `--auth` it trusts the only auth server that answers. With
 several, set one: names then belong to accounts of that server.
@@ -61,6 +87,6 @@ hand with auth-server on the same computer; not yet in game.
 
 | Path | What |
 |---|---|
-| `/etc/pk/dns.cfg` | settings: `name`, `auth` |
+| `/etc/pk/dns.cfg` | settings: `name`, `auth`, `admins` |
 | `/etc/pk/dns/names.cfg` | the names |
 | `/etc/rc.d/dnsd.lua` | the rc service |
