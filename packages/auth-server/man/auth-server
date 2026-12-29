@@ -1,0 +1,53 @@
+NAME
+  auth-server - run and manage the auth server of PKsystems accounts
+
+SYNOPSIS
+  auth-server on [--name=NAME]
+  auth-server off
+  auth-server status
+  auth-server list
+  auth-server remove ACCOUNT
+  auth-server reset ACCOUNT
+
+SECURITY
+  Not security. Accounts prevent mistakes; they do not stop a player
+  who wants to get around them. As the admin of the auth server you
+  can read and change everything; players must never use a real
+  password. Passwords arrive in clear and are stored as SHA-256 with a
+  salt.
+
+DESCRIPTION
+  The auth server keeps the accounts and which computer belongs to
+  which account. Players use the commands of package auth (auth new,
+  login, ...); services such as dns ask the server who sent a message.
+
+  on
+    Runs the server on this computer, now and at every boot: rc authd
+    enable and start. --name=NAME gives it a name (default pksystems),
+    needed only to choose between several servers. Later, with dns,
+    a server's name will be its dns name.
+
+  off
+    Stops it and takes it out of boot.
+
+  status
+    Whether it runs and starts at boot.
+
+  list, remove, reset
+    Lists the accounts; removes one; sets a new password for one.
+
+  Requests are handled one after another. The server only answers
+  while some program waits for input, so run nothing heavy on it.
+
+FILES
+  /etc/pk/auth.cfg
+    Settings, a Lua table: name = "NAME"; create = "onsite" (accounts
+    only on this computer, with auth new typed here).
+  /etc/pk/auth/accounts.cfg
+    The accounts.
+  /etc/rc.d/authd.lua
+    The OpenOS rc service.
+
+EXAMPLES
+  auth-server on --name=amt
+    Makes this computer the auth server "amt".

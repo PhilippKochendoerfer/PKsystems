@@ -1,0 +1,68 @@
+NAME
+  auth - accounts for PKsystems: one login for all services
+
+SYNOPSIS
+  auth new [--at=NAME] [ACCOUNT]
+  auth server [--at=NAME]
+  login [--at=NAME] [--once|--stay] [ACCOUNT]
+  logout [--at=NAME]
+  whoami [--at=NAME]
+  passwd [--at=NAME]
+
+  --at=NAME chooses the auth server by name when several answer.
+  Every command shows which auth server it uses.
+
+SECURITY
+  Not security. Accounts make services easier to use and prevent
+  mistakes; they do not stop a player who wants to get around them.
+  Accounts rely on honesty: anyone can create one with any name. The
+  admin of the auth server can read and change everything.
+  Never use a real password, one you use anywhere outside this game.
+  Logging in trusts every program on this computer.
+  Type your password only into login, passwd and auth.
+
+DESCRIPTION
+  This package is for every computer. The auth server itself is in
+  package auth-server: see man auth-server.
+
+  An auth server knows which computer belongs to which account. A
+  service such as dns asks it "who is the computer that sent this?"
+  and gets the account name. The address of a network card is set by
+  the game and cannot be faked, so a computer is known by it.
+
+  new
+    Creates an account. Asks for a password (at least 4 characters) twice. The account name
+    is your Minecraft name, taken from the Enter key you press; give
+    ACCOUNT if the server does not pass player names on.
+
+  server
+    Shows which auth server is used: the one on this computer, the
+    one set in /etc/pk/auth.cfg, or the only one that answers.
+
+  login
+    Logs this computer in. Asks whether to stay logged in: yes (the
+    default) until logout, no for 5 minutes only, e.g. on a shared
+    computer. --stay and --once answer that question. The account is
+    your Minecraft name from the Enter key, or ACCOUNT.
+
+  logout
+    Ends the login of this computer. After login --once only that
+    short login: a permanent one underneath (e.g. the owner's) stays.
+
+  whoami
+    The account this computer is logged in as.
+
+  passwd
+    Changes the password of the account this computer is logged in as.
+
+FILES
+  /etc/pk/auth.cfg
+    Settings, a Lua table: server = "ADDRESS" (always use this
+    server), realm = "NAME" (the server of this name, when several
+    answer).
+
+EXAMPLES
+  auth new
+    Creates an account for you.
+  login
+    Logs this computer in.

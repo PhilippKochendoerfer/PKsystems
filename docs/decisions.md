@@ -196,3 +196,9 @@ the tag `<package>-v<version>` of a tested state names exactly one
 state of main. The dev number shows in game which state of a work
 branch is installed. A version that changes only what is not installed
 would offer an update that installs the same files again.
+
+## D26 Everything can exist more than once
+2026-12-28. No PKsystems service assumes it is the only one in the
+world. Every server has a name; clients and services choose which one
+they use, automatically only when there is exactly one.
+Why: several players and bases run their own services side by side.

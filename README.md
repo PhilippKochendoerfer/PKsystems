@@ -29,6 +29,9 @@ card, packages come on a disk: insert it and type `install`.
 | [ui](packages/ui/README.md) | Library for graphical programs: layouts, text, buttons, themes |
 | [counter](packages/counter/README.md) | The smallest program for `ui`, a "hello world" |
 | [ui-examples](packages/ui-examples/README.md) | Example programs that show what `ui` can do |
+| [net](packages/net/README.md) | Library, the base of network services: finding a server, requests and answers |
+| [auth](packages/auth/README.md) | Accounts, for every computer: `auth new`, `login`, `logout`, `whoami`, `passwd` |
+| [auth-server](packages/auth-server/README.md) | The auth server that keeps the accounts |
 
 `pk search` lists them in game. In game, `man <program>` explains a
 program, e.g. `man pk`.
