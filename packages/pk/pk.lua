@@ -67,8 +67,9 @@
 --               etc/pk/installed/)
 --
 -- What is installed is kept per package in /etc/pk/installed/<name>.cfg:
--- version, description, depends, the files it wrote, and auto = true if
--- it came only as a dependency. One file per package, so that copying a
+-- version, description, depends, the files it wrote, auto = true if
+-- it came only as a dependency, and ref, the work branch, for a version
+-- recorded as <version>-dev (D25). One file per package, so that copying a
 -- packed disk adds entries without overwriting others.
 
 local event = require("event")
@@ -138,7 +139,7 @@ end
 
 ---------------------------------------------------------------- versions (D16)
 
--- "0.1.0" or, on work branches, "0.1.0-dev.3" (D25): {0, 1, 0, pre =
+-- "0.1.0" or, on work branches, "0.1.0-dev" as recorded from them (D25): {0, 1, 0, pre =
 -- {"dev", 3}}; nil if it is not a version.
 local function parse(v)
   local a, b, c, rest = tostring(v):match("^(%d+)%.(%d+)%.(%d+)(.*)$")
@@ -192,10 +193,20 @@ local function satisfies(have, want)
   return compare(have, want) >= 0
 end
 
--- A development version of a work branch, like 0.1.0-dev.3 (D25)?
+-- A development version of a work branch, like 0.1.0-dev (D25)?
 local function isDev(v)
   local version = parse(v)
   return version ~= nil and version.pre ~= nil
+end
+
+-- The version a package from source is recorded as: from a work branch
+-- (--ref other than main or a tag) its planned version gets "-dev"
+-- (D25), so that the release on main counts as newer.
+local function recordedVersion(cfg, source)
+  if source.devRef and not isDev(cfg.version) then
+    return tostring(cfg.version) .. "-dev"
+  end
+  return cfg.version
 end
 
 local function warnDev(name, version)
@@ -455,7 +466,7 @@ local function sourceOf(options, default, specs)
   if options.ref or not versioned and (default ~= "here" or options.github) then
     -- D27: without anything else, main
     local ref = options.ref or MAIN
-    return repoSource(function(name, path)
+    local source = repoSource(function(name, path)
       return download(REPO .. ref .. "/packages/" .. name .. "/" .. path)
     end, "GitHub " .. ref, function()
       local body, reason = apiList(CONTENTS .. ref)
@@ -465,6 +476,11 @@ local function sourceOf(options, default, specs)
       table.sort(list)
       return list
     end)
+    -- a work branch: neither main nor a tag <package>-v<version> (D25)
+    if ref ~= MAIN and not ref:match("%-v%d+%.%d+%.%d+$") then
+      source.devRef = ref
+    end
+    return source
   end
   if default == "here" and not versioned and not options.github then
     return installedSource("/", "this computer")
@@ -536,7 +552,8 @@ local function copy(cfg, source, root, auto)
     written[#written + 1] = target
   end
   table.sort(written)
-  return saveRecord(root, {name = cfg.name, version = cfg.version,
+  return saveRecord(root, {name = cfg.name, version = recordedVersion(cfg, source),
+                           ref = source.devRef,
                            description = cfg.description, depends = cfg.depends or {},
                            files = written, auto = auto or nil})
 end
@@ -630,17 +647,18 @@ local function install(source, wanted, keepNewer, autoOf)
       io.write(name .. " " .. have.version .. " (installed, kept)\n")
       final[name] = have.version
     else
-      if have and have.version == cfg.version then
+      local shown = recordedVersion(cfg, source)
+      if have and have.version == shown then
         io.write(name .. " " .. have.version .. " (again)\n")
       else
-        io.write(name .. " " .. (have and (have.version .. " -> ") or "") .. tostring(cfg.version) .. "\n")
+        io.write(name .. " " .. (have and (have.version .. " -> ") or "") .. tostring(shown) .. "\n")
       end
       -- a package once installed on purpose stays so
       local auto = not named[name] or autoOf(name)
       if have and not have.auto then auto = false end
       if copy(cfg, source, "/", auto) then
         final[name] = cfg.version
-        if isDev(cfg.version) then devs[#devs + 1] = cfg end
+        if isDev(shown) then devs[#devs + 1] = {name = name, version = shown} end
         -- files the old version had and the new one has not
         local had = {}
         if have then
@@ -1368,7 +1386,8 @@ elseif command == "list" then
     if isDev(records[name].version) then anyDev = true end
     io.write(name .. " " .. tostring(records[name].version)
              .. (records[name].auto and " (auto)" or "")
-             .. (isDev(records[name].version) and " (dev)" or "")
+             .. (isDev(records[name].version) and (records[name].ref
+                   and (" (dev, " .. records[name].ref .. ")") or " (dev)") or "")
              .. (available[name] and ("  (" .. available[name] .. " available)") or "") .. "\n")
   end
   if anyDev then

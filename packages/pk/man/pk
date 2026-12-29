@@ -44,7 +44,7 @@ DESCRIPTION
     only shown: install it with pk install PACKAGE.
 
     --stable  instead, replace each development version (like
-              0.1.3-dev.2, from a work branch) with the version on main
+              0.1.3-dev, from a work branch) with the version on main
     --yes     do not ask
 
   uninstall
@@ -105,8 +105,9 @@ DESCRIPTION
              /home/.shrc)
     --off    remove that line again
 
-  Development versions (VERSION-dev.N, from work branches) are not
-  tested; install, update and pack warn about them.
+  Packages from a work branch (--ref, neither main nor a tag) are
+  recorded as development versions, VERSION-dev, with the branch;
+  they are not tested, and install, update and pack warn about them.
 
   A package file /etc/rc.d/NAME.lua is an OpenOS rc service. pk never
   turns one on; it says how (rc NAME enable; rc NAME start). Before

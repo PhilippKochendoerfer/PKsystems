@@ -3,7 +3,7 @@
 The package manager of PKsystems: installs, updates, removes, finds and
 packs packages of this repository on an OpenComputers machine (#11).
 
-Version 0.1.2. Needs OpenOS; an internet card for GitHub. In game:
+Version 0.1.3. Needs OpenOS; an internet card for GitHub. In game:
 `man pk`.
 
 - [First install](#first-install)
@@ -267,22 +267,27 @@ Set up dns: find the dns server and trust it (this computer does not become one)
 
 ## Development versions
 
-Work branches carry versions like `0.1.3-dev.2` (D25), e.g. with
-`--ref=<branch>`. They are not tested: `install`, `update` and `pack`
-warn about them, and `pk list` marks them `(dev)`.
+On a work branch, `package.cfg` holds the planned next version, e.g.
+`0.1.3` (D25). pk records a package installed from a work branch
+(`--ref=<branch>`, neither main nor a tag) as `0.1.3-dev` and keeps the
+branch: `pk list` shows `dns 0.1.3-dev (dev, dns-new)`. Such versions
+are not tested: `install`, `update` and `pack` warn about them. Which
+commit of the branch it is does not show; install from the branch
+again for its newest state. With `--from`, pk cannot tell where a
+folder came from and records the version as it is.
 
 `pk update --stable` replaces every installed development version with
-the version on main (D27): `0.1.3-dev.2` becomes `0.1.3` once that is
+the version on main (D27): `0.1.3-dev` becomes `0.1.3` once that is
 merged, or goes back to e.g. `0.1.2` before. A package not on main
-stays, with a warning. The plain `pk update` moves from `0.1.3-dev.2`
-to `0.1.3` anyway once that is on main, as a version with a suffix
-comes before the one without.
+stays, with a warning. The plain `pk update` moves from `0.1.3-dev` to
+`0.1.3` anyway once that is on main, as a version with a suffix comes
+before the one without.
 
 ## What is installed
 
 `/etc/pk/installed/<name>.cfg` per package: version, description,
-depends, the files it wrote, and `auto = true` if it came only as a
-dependency. One file per package, so that copying a packed disk adds
+depends, the files it wrote, `auto = true` if it came only as a
+dependency, and `ref`, the work branch, for a development version. One file per package, so that copying a packed disk adds
 entries without overwriting others.
 
 Installed files of pk: `pk.lua` to `/usr/bin/pk.lua`, `man/pk` to
