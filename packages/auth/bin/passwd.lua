@@ -22,13 +22,9 @@ local old = auth.readPassword("Old password: ")
 if not old then
   os.exit(1)
 end
-io.write("\n")
-local new = auth.readPassword("New password: ")
-io.write("\n")
-local again = auth.readPassword("Repeat it: ")
-io.write("\n")
-if not new or new ~= again then
-  fail("the passwords differ")
+local new, why = auth.readNewPassword()
+if not new then
+  fail(why)
 end
 local ok, reason = auth.passwd(old, new, server.name)
 if not ok then

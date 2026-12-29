@@ -155,32 +155,46 @@ function auth.readPassword(prompt)
   end
   event.listen("key_down", onKey)
   io.write(prompt)
-  local line = term.read(nil, nil, nil, "*")
+  -- A "*" for every character but the Enter: OpenOS turns a string
+  -- pwchar into gsub(".", pwchar), which would star the line break too
+  -- (read in OpenOS 1.8.9, lib/term.lua).
+  local line = term.read(nil, nil, nil, function(text)
+    return (text:gsub("[^\n]", "*"))
+  end)
   event.ignore("key_down", onKey)
+  -- term.read leaves its cursor (with "*") in tty.window.cursor, and the
+  -- next io.read would reuse it; OpenOS bin/sh.lua resets it the same way
+  -- (read in OpenOS 1.8.9, lib/tty.lua).
+  require("tty").window.cursor = nil
   if not line then
     return nil
   end
   return (line:gsub("[\r\n]+$", "")), player
 end
 
--- Reads a new password twice. Returns it and the player who pressed
--- Enter, or nil and why ("cancelled", "the passwords differ",
--- "empty password").
+-- Reads a new password twice, and asks again while it breaks the rule
+-- or the two differ. Returns it and the player who pressed Enter, or
+-- nil and "cancelled" (Ctrl+D, Ctrl+C).
 function auth.readNewPassword()
-  local password, player = auth.readPassword("New password: ")
-  if not password then
-    return nil, "cancelled"
+  while true do
+    local password, player = auth.readPassword("New password: ")
+    if not password then
+      return nil, "cancelled"
+    end
+    local good, why = protocol.checkPassword(password)
+    if not good then
+      print(auth.explain(why) .. ", try again")
+    else
+      local again = auth.readPassword("Repeat it: ")
+      if not again then
+        return nil, "cancelled"
+      end
+      if again == password then
+        return password, player
+      end
+      print("the passwords differ, try again")
+    end
   end
-  io.write("\n")
-  local again = auth.readPassword("Repeat it: ")
-  io.write("\n")
-  if again ~= password then
-    return nil, "the passwords differ"
-  end
-  if password == "" then
-    return nil, "empty password"
-  end
-  return password, player
 end
 
 -- A text for a reason from the server.
@@ -192,6 +206,7 @@ local REASONS = {
   unknown = "unknown account",
   denied = "not logged in",
   exists = "this account exists already",
+  ["short password"] = "passwords have at least " .. protocol.MIN_PASSWORD .. " characters",
   ["on site only"] = "accounts can only be created at the auth server",
 }
 

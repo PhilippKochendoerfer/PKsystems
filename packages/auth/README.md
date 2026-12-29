@@ -27,7 +27,7 @@ On every computer (pk also installs net):
 
 ```sh
 pk install auth
-auth new           # create your account: a password, twice
+auth new           # create your account: a password (4+ characters), twice
 login              # asks: stay logged in on this computer? [Y/n]
 whoami             #   yes: until logout; no: 5 minutes (shared computers)
 login --once       # or --stay: answer the question in advance

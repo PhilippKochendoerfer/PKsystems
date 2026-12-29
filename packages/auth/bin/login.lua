@@ -22,7 +22,6 @@ local password, player = auth.readPassword("Password: ")
 if not password then
   os.exit(1)
 end
-io.write("\n")
 local name = args[1] or player
 if not name then
   io.write("Account: ")

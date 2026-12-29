@@ -31,7 +31,7 @@ DESCRIPTION
   the game and cannot be faked, so a computer is known by it.
 
   new
-    Creates an account. Asks for a password twice. The account name
+    Creates an account. Asks for a password (at least 4 characters) twice. The account name
     is your Minecraft name, taken from the Enter key you press; give
     ACCOUNT if the server does not pass player names on.
 

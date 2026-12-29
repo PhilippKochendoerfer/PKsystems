@@ -92,8 +92,9 @@ function server:create(player, password, checked)
   if self.data.accounts[name] then
     return nil, "exists"
   end
-  if type(password) ~= "string" or password == "" then
-    return nil, "no password"
+  local good, why = protocol.checkPassword(password)
+  if not good then
+    return nil, why
   end
   local account = { addresses = {}, checked = checked ~= false }
   self.data.accounts[name] = account
@@ -129,8 +130,9 @@ function server:reset(player, password)
   if not account then
     return nil, "unknown"
   end
-  if type(password) ~= "string" or password == "" then
-    return nil, "no password"
+  local good, why = protocol.checkPassword(password)
+  if not good then
+    return nil, why
   end
   self:setPassword(account, password)
   self.save(self.data)
@@ -237,8 +239,9 @@ function handlers.passwd(self, sender, m, now)
   if not self:checkPassword(account, m[1]) then
     return { "err", "wrong" }
   end
-  if type(m[2]) ~= "string" or m[2] == "" then
-    return { "err", "no password" }
+  local good, why = protocol.checkPassword(m[2])
+  if not good then
+    return { "err", why }
   end
   self:setPassword(account, m[2])
   self.save(self.data)
