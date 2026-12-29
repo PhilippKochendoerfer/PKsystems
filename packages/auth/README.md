@@ -4,7 +4,7 @@ Accounts for PKsystems: one login for all services (#44). An auth
 server knows which computer belongs to which account; services such as
 dns ask it who sent a message.
 
-Version 0.1.0 (in development). Needs OpenOS, a network card and the
+Version 0.1.0. Needs OpenOS, a network card and the
 package [net](../net/); on the server's own computer it works without a
 network card. In game: `man auth`.
 

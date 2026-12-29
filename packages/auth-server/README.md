@@ -5,7 +5,7 @@ accounts and which computer belongs to which account. Players use the
 package [auth](../auth/) (`auth new`, `login`, ...); services such as
 dns ask this server who sent a message.
 
-Version 0.1.0 (in development). Needs OpenOS and a network card; pk
+Version 0.1.0. Needs OpenOS and a network card; pk
 also installs auth and net. In game: `man auth-server`.
 
 > **Not security.** Accounts prevent mistakes; they do not stop a player
