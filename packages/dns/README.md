@@ -5,7 +5,7 @@ Names for network cards: `shop.amt` instead of
 name belongs to which card address; this package asks it, and gives
 names to your computers.
 
-Version 0.1.0 (in development). Needs OpenOS, a network card and the
+Version 0.1.0. Needs OpenOS, a network card and the
 packages [net](../net/) and [auth](../auth/). In game: `man dns`.
 
 > **Not security.** Names prevent mistakes; they do not stop a player

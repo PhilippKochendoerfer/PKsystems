@@ -4,7 +4,7 @@ The dns server of PKsystems: keeps names and the card addresses they
 belong to (#42). Players use the package [dns](../dns/) (`dns lookup`,
 `dns register`, ...).
 
-Version 0.1.0 (in development). Needs OpenOS and a network card; pk
+Version 0.1.0. Needs OpenOS and a network card; pk
 also installs dns, auth and net. In game: `man dns-server`.
 
 > **Not security.** Names prevent mistakes; they do not stop a player

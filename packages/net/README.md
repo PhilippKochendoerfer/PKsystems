@@ -5,7 +5,7 @@ message format, finding a server, sending a request and waiting for
 its answer, and answering on every network card. A library only:
 `require("pk.net")`.
 
-Version 0.1.1 (in development). Needs OpenOS and a network card.
+Version 0.1.1. Needs OpenOS and a network card.
 
 ## Use
 
