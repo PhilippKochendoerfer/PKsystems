@@ -87,6 +87,32 @@ elseif command == "remove" and args[2] then
   local name = withLogin(function() return dns.remove(args[2], server.name) end)
   print("Removed " .. name .. (name:find("%.") and "" or " and every name below it") .. " at " .. (server.name or "?"))
 
+elseif command == "list" then
+  local server = where()
+  local names, owner
+  if args[2] then
+    local why
+    names, why, owner = dns.list(args[2], server.name)
+    if not names then
+      fail(dns.explain(why))
+    end
+  else
+    withLogin(function()
+      local list, why, extra = dns.list(nil, server.name)
+      if list then
+        names, owner = list, extra
+        return true
+      end
+      return nil, why, extra
+    end)
+  end
+  if #names == 0 then
+    print("No names of " .. tostring(owner) .. ".")
+  end
+  for _, n in ipairs(names) do
+    print(string.format("%-24s %s", n.name, n.address or "(no address)"))
+  end
+
 elseif command == "server" then
   where()
 
@@ -118,6 +144,7 @@ else
   print("Usage: dns lookup NAME               the card address of a name")
   print("       dns register NAME [ADDRESS]   give NAME to this computer (or ADDRESS)")
   print("       dns remove NAME")
+  print("       dns list [ACCOUNT]            your names, or those of ACCOUNT")
   print("       dns server                    which dns server is used")
   print("       dns trust [NAME ADDRESS]      trust a dns server (e.g. from a sign)")
   print("       dns trust --remove NAME")

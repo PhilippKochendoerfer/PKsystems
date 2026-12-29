@@ -7,6 +7,11 @@
 --                                "no address" (a domain held without one), why
 --   register name [address]   -> ok, name            / err, why[, auth server]
 --   remove name               -> ok, name            / err, why[, auth server]
+--   list [account] [start]    -> ok, names, next, account / err, why[, auth server]
+--                                names: "name address" lines (address "-" for
+--                                none), from the start-th; next: where the
+--                                rest begins, nil at the end. Without account:
+--                                the sender's (needs a login).
 --
 -- register and remove need the sender's computer to be logged in at the
 -- auth server the dns server trusts; "denied" names that auth server.
@@ -21,6 +26,9 @@ protocol.TTL = 60         -- seconds a client keeps an answer
 protocol.MAX_LABEL = 32
 protocol.MAX_NAME = 64
 protocol.MAX_LEVELS = 3
+protocol.LIST_PART = 50   -- names per answer: 50 * 102 bytes fit a packet of
+                          -- 8192 (read in OpenComputers master-MC1.12,
+                          -- application.conf `maxNetworkPacketSize`)
 
 local HEX = "%x%x%x%x"
 local ADDRESS = "^" .. HEX .. HEX .. "%-" .. HEX .. "%-" .. HEX .. "%-"

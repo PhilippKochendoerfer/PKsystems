@@ -20,6 +20,8 @@ dns lookup shop.amt              # the card address, and its owner
 dns register shop.amt            # give the name to this computer
 dns register shop.amt ADDRESS    # ... or to another card
 dns remove shop.amt
+dns list                         # your names (needs a login)
+dns list bob                     # the names of bob
 dns server                       # which dns server is used
 dns trust                        # the dns servers this computer trusts
 dns trust dns.pk ADDRESS         # trust one, e.g. from your admin's sign

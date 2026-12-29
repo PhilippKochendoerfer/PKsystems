@@ -148,6 +148,23 @@ test("owner: a domain gets an owner, a new one no address", function()
   eq(ask(s, ALICE_PC, "register", "dns.pk")[1], "ok")
 end)
 
+test("list: own names with a login, anyone's without", function()
+  local s = newServer()
+  ask(s, ALICE_PC, "register", "amt")
+  ask(s, ALICE_PC, "register", "shop.amt", SHOP)
+  ask(s, BOB_PC, "register", "x.bob")
+  local r = ask(s, ALICE_PC, "list")
+  eq(r[1], "ok"); eq(r[2], "amt " .. ALICE_PC .. "\nshop.amt " .. SHOP); eq(r[3], nil); eq(r[4], "alice")
+  r = ask(s, STRANGER, "list", "Bob")
+  eq(r[2], "bob -\nx.bob " .. BOB_PC, "a placeholder has no address"); eq(r[4], "bob")
+  eq(ask(s, STRANGER, "list")[2], "denied")
+  for i = 1, 60 do s:add("n" .. i .. ".amt", SHOP) end
+  r = ask(s, ALICE_PC, "list")
+  eq(r[3], 51, "the rest begins at 51")
+  r = ask(s, ALICE_PC, "list", nil, 51)
+  eq(select(2, r[2]:gsub("\n", "")) + 1, 12, "62 names: 50 and 12"); eq(r[3], nil)
+end)
+
 test("admin: list and remove", function()
   local saves = 0
   local s = newServer()

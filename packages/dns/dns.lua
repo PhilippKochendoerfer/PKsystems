@@ -129,6 +129,31 @@ function dns.remove(name, at)
   return result(client:request(at, "remove", name))
 end
 
+-- The names of an account (nil: the one this computer is logged in as,
+-- at the dns server's auth server), as a sorted list of { name, address
+-- (nil: none) }; then the server and the account. Or nil, why and, for
+-- "denied", the auth server.
+function dns.list(account, at)
+  local names, start = {}, 1
+  local server, owner
+  repeat
+    local answer, reason, extra = client:request(at, "list", account, start)
+    if not answer then
+      return nil, reason, extra
+    end
+    if answer[1] ~= "ok" then
+      return nil, answer[2] or "error", answer[3]
+    end
+    server, owner = reason, answer[5]
+    for line in (answer[2] or ""):gmatch("[^\n]+") do
+      local name, address = line:match("^(%S+) (%S+)$")
+      names[#names + 1] = { name = name, address = address ~= "-" and address or nil }
+    end
+    start = answer[4]
+  until not start
+  return names, server, owner
+end
+
 local REASONS = {
   noserver = "no dns server answers",
   untrusted = "this dns server is not trusted yet (dns trust)",

@@ -258,6 +258,28 @@ function handlers.remove(self, sender, m, now, reply)
   end)
 end
 
+-- list, [account], [start] -> ok, names, next, account  /  err, why
+local function listPart(self, account, start)
+  local names = self:list(account)
+  start = math.max(1, math.floor(tonumber(start) or 1))
+  local lines = {}
+  local last = math.min(#names, start + protocol.LIST_PART - 1)
+  for i = start, last do
+    local entry = self.data.names[names[i]]
+    lines[#lines + 1] = names[i] .. " " .. (entry.address or "-")
+  end
+  return { "ok", table.concat(lines, "\n"), last < #names and last + 1 or nil, account }
+end
+
+function handlers.list(self, sender, m, now, reply)
+  if type(m[1]) == "string" then
+    return listPart(self, m[1]:lower(), m[2])
+  end
+  self:withAccount(sender, reply, function(account)
+    return listPart(self, account, m[2])
+  end)
+end
+
 -- The answer to a decoded message from `sender`, as a list {op,
 -- args...}; or nil, and the answer comes later through reply.
 function server:handle(sender, message, now, reply)

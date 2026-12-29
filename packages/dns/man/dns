@@ -5,6 +5,7 @@ SYNOPSIS
   dns lookup [--at=NAME] NAME
   dns register [--at=NAME] NAME [ADDRESS]
   dns remove [--at=NAME] NAME
+  dns list [--at=NAME] [ACCOUNT]
   dns server [--at=NAME]
   dns trust [NAME ADDRESS]
   dns trust --remove NAME
@@ -34,6 +35,10 @@ DESCRIPTION
 
   remove
     Removes NAME. Only its owner may.
+
+  list
+    Lists the names of your account (needs a login, like register),
+    or of ACCOUNT, with their addresses.
 
   server
     Shows which dns server is used.
