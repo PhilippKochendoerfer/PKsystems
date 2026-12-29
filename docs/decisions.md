@@ -202,3 +202,10 @@ would offer an update that installs the same files again.
 world. Every server has a name; clients and services choose which one
 they use, automatically only when there is exactly one.
 Why: several players and bases run their own services side by side.
+
+## D27 pk installs from main by default
+2026-12-29. Without `--ref`, `--from` or `name@version`, pk installs,
+updates, checks and searches the packages as they are on main. Tags
+(D2) mark tested states and are used for `name@version`, e.g. to go
+back to an older version.
+Why: main counts as stable: it holds only finished versions (D25).

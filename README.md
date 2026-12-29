@@ -38,8 +38,9 @@ card, packages come on a disk: insert it and type `install`.
 `pk search` lists them in game. In game, `man <program>` explains a
 program, e.g. `man pk`.
 
-Only tested states are installed by default: they carry a git tag
-`<package>-v<version>`.
+By default pk installs the packages as they are on main, which counts
+as stable (D27). Tested states also carry a git tag
+`<package>-v<version>`, e.g. to go back: `pk install counter@0.1.0`.
 
 ## For developers
 

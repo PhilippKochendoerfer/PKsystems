@@ -19,15 +19,14 @@ DESCRIPTION
     dependency that is older than asked for is replaced; one that is
     newer than fits stays, with a warning.
 
-    By default everything comes from GitHub, from tested versions:
-    the git tags PACKAGE-vVERSION. PACKAGE@VERSION takes that version,
-    PACKAGE alone the newest. Each dependency comes from its newest tag
-    that fits the version asked for; without one, from where the
-    package that needs it came from. pk asks GitHub's API for all tags
-    once per command; GitHub allows 60 such requests per hour.
+    By default everything comes from GitHub as it is on main, which
+    counts as stable. PACKAGE@VERSION takes that tested version, the
+    git tag PACKAGE-vVERSION, e.g. to go back; its dependencies come
+    from their newest fitting tags. For tags pk asks GitHub's API once
+    per command; GitHub allows 60 such requests per hour.
 
-    --ref=REF      instead, everything from this branch or tag, e.g.
-                   main for what is not tested yet
+    --ref=REF      instead, everything from this branch or tag, e.g. a
+                   work branch to try what is not merged yet
     --from=FOLDER  a local folder instead of GitHub: either one folder
                    per package, like the repository's packages/, or a
                    disk written by pk pack
@@ -39,14 +38,13 @@ DESCRIPTION
     with. --yes: no menu, all that are not installed yet.
 
   update
-    Installs the newest compatible version of each installed PACKAGE,
-    or of all; dependencies they need newer come along, pk itself last.
-    A newer version that is not compatible is only shown: install it
-    with pk install PACKAGE@VERSION.
+    Installs the version on main of each installed PACKAGE, or of all,
+    if it is newer and compatible; dependencies they need newer come
+    along, pk itself last. A newer version that is not compatible is
+    only shown: install it with pk install PACKAGE.
 
     --stable  instead, replace each development version (like
-              0.1.3-dev.2, from a work branch) with the newest tested
-              version of its line: 0.1.3 if tagged, else e.g. 0.1.2
+              0.1.3-dev.2, from a work branch) with the version on main
     --yes     do not ask
 
   uninstall
@@ -63,17 +61,17 @@ DESCRIPTION
 
   search
     Lists all packages, or those whose name or description contains
-    TEXT, with the installed version in brackets. By default the
-    tested ones (tags); --ref those on a branch, --from those in a
-    folder or on a disk.
+    TEXT, with the installed version in brackets. By default those on
+    main; --ref those on a branch, --from those in a folder or on a
+    disk.
 
   pack
     Writes each PACKAGE and all its dependencies to TARGET, e.g. a
     disk, laid out as installed. On another computer, OpenOS install
     then copies the disk as it is; pk is not needed there. By default
     the packages are taken from this computer, so they must be
-    installed. --github (or a PACKAGE@VERSION) takes them from GitHub
-    tags as install does; --ref or --from as for install.
+    installed. --github takes them from main, a PACKAGE@VERSION from
+    its tag, as install does; --ref or --from as for install.
 
     --installer  also put pk on the disk as installer: install then
                  lets pk install the packages, without overwriting
