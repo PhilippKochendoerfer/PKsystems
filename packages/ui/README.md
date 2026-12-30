@@ -117,7 +117,8 @@ how it looks. The default theme is neutral, flat and dark.
 | `title` | text | big text (`size = "large"`) |
 
 Colour names of the default theme: `page`, `surface`, `raised`, `text`,
-`muted`, `primary`, `danger`, `neutral`, `onColor`.
+`muted`, `primary`, `danger`, `neutral`, `onColor`, `track` (the empty
+part of a bar).
 
 A value is looked up in these layers, the highest first (D22, D24):
 

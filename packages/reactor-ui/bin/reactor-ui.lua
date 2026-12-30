@@ -16,7 +16,7 @@ local function bar(percent)
   local n = math.max(0, math.min(BAR, math.floor(BAR * percent / 100 + 0.5)))
   return ui.row { gap = 0,
     ui.text(string.rep("█", n), { fg = "primary" }),
-    ui.text(string.rep("█", BAR - n), { fg = "raised" }),
+    ui.text(string.rep("█", BAR - n), { fg = "track" }),
   }
 end
 
