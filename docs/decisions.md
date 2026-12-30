@@ -240,11 +240,13 @@ D22, so a user's or an app's colour is never replaced unseen.
   sizes `md` (the normal font), `lg`, `xl`, `xxl`; radius `sm`, `md`,
   `lg` and `full`. The old names (`compact`, `normal`, `large`, `huge`,
   `giant`, `small`, `medium`) are gone, without a transition.
-- The theme names breakpoints in characters of width:
-  `breakpoints = { md = 80, lg = 160 }`; below the lowest is `base`.
-  The ui takes the width of the resolution when the app starts and keeps
-  that breakpoint until the app ends, also when `fit` changes the
-  resolution, so nothing jumps while it runs.
+- The theme names breakpoints by width and height in characters:
+  `breakpoints = { md = { 80, 20 }, lg = { 120, 40 } }`; a breakpoint
+  is reached when the resolution is at least that wide and at least that
+  tall; below all of them is `base`. The ui takes the resolution when the
+  app starts and keeps that breakpoint until the app ends, also when
+  `fit` changes the resolution, so nothing jumps while it runs (width
+  and height: changed the same day; before, width only).
 - Any option, on an element or in a theme, may give a value per
   breakpoint: `size = { base = "sm", md = "md" }`. The largest named
   breakpoint that the width reaches counts; `base` is the value below
@@ -260,4 +262,9 @@ Why: one view per app, decided at each element, so what is added later
 is written once. Breakpoints in the theme move with it: a theme with
 bigger buttons can move them too. Tier 1 has 50 x 16 characters,
 tier 2 80 x 25, tier 3 160 x 50 (read in OpenComputers master-MC1.12,
-Settings.scala), so the default breakpoints fall on the tiers.
+Settings.scala), so the default breakpoints fall between the tiers,
+with room for resolutions a little smaller. Width and height, because a
+screen's resolution can take other shapes: GPU and screen accept any
+width and height up to the largest width, as long as the cells are no
+more than in the largest resolution, e.g. 100 x 80 on tier 3 (read in
+the same source, GraphicsCard.scala and TextBuffer.scala).

@@ -61,28 +61,36 @@ function M.sameRect(a, b)
 end
 
 ---------------------------------------------------------------- breakpoints
--- Layouts by screen width (D29). The theme names breakpoints in
--- characters, e.g. breakpoints = { md = 80, lg = 160 }; below the lowest
--- is "base". ui.run sets the width once, when the app starts.
+-- Layouts by screen size (D29). The theme names breakpoints by width
+-- and height in characters, e.g. breakpoints = { md = {80, 20} }; one is
+-- reached when the screen is at least that wide and that tall. Below all
+-- of them is "base". ui.run sets the size once, when the app starts.
 
-local width, points = nil, nil   -- points: {name, from} by from, largest first
+local width, height, points = nil, nil, nil -- points: {name, w, h}, largest first
 
-function M.setWidth(w, breakpoints)
-  width, points = w, {}
-  for name, from in pairs(breakpoints or {}) do
-    points[#points + 1] = {name, from}
+function M.setSize(w, h, breakpoints)
+  width, height, points = w, h, {}
+  for name, size in pairs(breakpoints or {}) do
+    if type(size) ~= "table" or not size[1] or not size[2] then
+      error("breakpoint " .. tostring(name) .. " needs {width, height}", 0)
+    end
+    points[#points + 1] = {name, size[1], size[2]}
   end
-  table.sort(points, function(a, b) return a[2] > b[2] end)
+  table.sort(points, function(a, b) return a[2] * a[3] > b[2] * b[3] end)
 end
 
--- Is the width at breakpoint name or above? "base" always is.
+local function reached(p)
+  return width >= p[2] and height >= p[3]
+end
+
+-- Is the screen at breakpoint name or bigger? "base" always is.
 function M.from(name, level)
   if not width then
     error("breakpoints are known only while ui.run runs", (level or 1) + 1)
   end
   if name == "base" then return true end
   for _, p in ipairs(points) do
-    if p[1] == name then return width >= p[2] end
+    if p[1] == name then return reached(p) end
   end
   error("unknown breakpoint: " .. tostring(name), (level or 1) + 1)
 end
@@ -94,7 +102,7 @@ end
 function M.pick(v)
   if type(v) ~= "table" or v[1] ~= nil or not width then return v end
   for _, p in ipairs(points) do
-    if width >= p[2] and v[p[1]] ~= nil then return v[p[1]] end
+    if reached(p) and v[p[1]] ~= nil then return v[p[1]] end
   end
   return v.base
 end

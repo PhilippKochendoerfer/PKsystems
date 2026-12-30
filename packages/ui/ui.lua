@@ -29,7 +29,7 @@ ui.column = require("pk.ui.layout.column").new
 ui.row    = require("pk.ui.layout.row").new
 ui.screen = require("pk.ui.layout.screen").new
 
--- True if the screen is at breakpoint name or wider (D29), e.g.
+-- True if the screen is at breakpoint name or bigger (D29), e.g.
 -- ui.from("md"); for values of the app's own, such as the length of a
 -- bar. Only inside the view, while ui.run runs.
 function ui.from(name)
@@ -188,7 +188,7 @@ function ui.run(view, options)
 
   local ok, err = pcall(function()
     local theme = Theme.load(options.theme, gpu.getDepth()) -- read once, at start
-    E.setWidth(w, theme.breakpoints)            -- the breakpoint, until the end
+    E.setSize(w, h, theme.breakpoints)          -- the breakpoint, until the end
     local probe = build(view, w, h, theme)
     if probe.needW > w or probe.needH > h then  -- fit never grows either
       tooSmall(gpu, w, h, probe.needW, probe.needH, theme)
@@ -239,7 +239,7 @@ function ui.run(view, options)
     end
   end)
 
-  E.setWidth(nil)
+  E.setSize(nil, nil)
   gpu.setForeground(oldFG)
   gpu.setBackground(oldBG)
   if resized then gpu.setResolution(oldW, oldH) end

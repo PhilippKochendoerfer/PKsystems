@@ -69,6 +69,29 @@ as named fields.
 | `fg`, `bg` | text and background colour: a number (`0xFF0000`) or a colour name of the theme (`"primary"`). Inherited by children. |
 | `grow` | share of the free space in the direction of the parent; two children with `grow = 1` get half each |
 | `variant` | a named look from the theme, see below |
+| `visibleFrom`, `hiddenFrom` | `"md"`: show the element only from that breakpoint up, or only below it; hidden, it takes no space |
+
+### Small and big screens
+
+The theme names breakpoints by the size of the screen in characters,
+width and height (D29): `breakpoints = { md = { 80, 20 }, lg = { 120, 40 } }`,
+about tier 2 and tier 3. A breakpoint is reached when the screen is at
+least that wide and that tall; below all of them is `base` (tier 1,
+50 x 16). Any option may give a value per breakpoint, on an element or
+in a theme:
+
+```lua
+ui.button("Save", save, { size = { base = "sm", md = "lg" } })
+ui.text("Heat", { visibleFrom = "md" })        -- not on tier 1
+local length = ui.from("md") and 30 or 20       -- the app's own values
+```
+
+The largest breakpoint reached that has a value counts, otherwise
+`base`. The breakpoint is the one of the resolution when the app starts
+and stays until it ends. The default theme makes buttons `sm`, titles
+`md` and the padding of cards smaller below `md`. If a view does not fit
+at all, the ui says how much space it needs instead of showing it cut
+off.
 
 ### Containers: `column`, `row`, `screen`
 
