@@ -9,7 +9,7 @@
 --   theme.lua       how elements look (D22)        (pk.ui.theme)
 --   shape.lua       filled areas with round corners (pk.ui.shape)
 --   font.lua        big text from a pixel font     (pk.ui.font)
---   font16.lua      hand drawn glyphs for huge, giant (pk.ui.font16)
+--   font16.lua      hand drawn glyphs for xl, xxl (pk.ui.font16)
 --   layout/*.lua    elements that arrange others   (pk.ui.layout.<name>)
 --   elements/*.lua  elements that show something   (pk.ui.elements.<name>)
 
@@ -28,6 +28,13 @@ ui.button = require("pk.ui.elements.button").new
 ui.column = require("pk.ui.layout.column").new
 ui.row    = require("pk.ui.layout.row").new
 ui.screen = require("pk.ui.layout.screen").new
+
+-- True if the screen is at breakpoint name or bigger (D29), e.g.
+-- ui.from("md"); for values of the app's own, such as the length of a
+-- bar. Only inside the view, while ui.run runs.
+function ui.from(name)
+  return E.from(name, 2)
+end
 
 ---------------------------------------------------------------- redraw
 -- First clear all old places, then draw all new ones, so clearing never
@@ -78,8 +85,70 @@ local function showDebug(gpu, w, h, redrawn, total)
   gpu.set(math.max(1, w - #s + 1), h, s)
 end
 
+---------------------------------------------------------------- too small
+-- The smallest tier whose GPU and screen hold w x h characters, or nil
+-- (Settings.scala of OpenComputers master-MC1.12).
+local TIERS = { {50, 16}, {80, 25}, {160, 50} }
+local function tierFor(w, h)
+  for tier, size in ipairs(TIERS) do
+    if w <= size[1] and h <= size[2] then return tier end
+  end
+end
+
+-- Words of text in lines of at most width characters.
+local function wrap(text, width)
+  local lines, line = {}, ""
+  for word in text:gmatch("%S+") do
+    if line == "" then
+      line = word
+    elseif #line + 1 + #word <= width then
+      line = line .. " " .. word
+    else
+      lines[#lines + 1] = line
+      line = word
+    end
+  end
+  if line ~= "" then lines[#lines + 1] = line end
+  return lines
+end
+
+-- Instead of a view cut off at the edge, where buttons may be missing:
+-- say how much space it needs and what would help, until a key.
+local function tooSmall(gpu, w, h, needW, needH, theme)
+  local maxW, maxH = gpu.maxResolution()
+  local text = {
+    "The screen is too small for this program.",
+    string.format("It needs %d x %d characters, the screen %d x %d.",
+      needW, needH, w, h),
+  }
+  if needW <= maxW and needH <= maxH then
+    text[#text + 1] = string.format("This screen can show more: resolution %d %d", maxW, maxH)
+  else
+    local tier = tierFor(needW, needH)
+    if tier then
+      text[#text + 1] = string.format("A screen and GPU of tier %d are enough.", tier)
+    end
+  end
+  text[#text + 1] = "Any key quits."
+  gpu.setForeground(Theme.color(theme, "text"))
+  gpu.setBackground(Theme.color(theme, "page"))
+  gpu.fill(1, 1, w, h, " ")
+  local y = 1
+  for _, paragraph in ipairs(text) do
+    for _, line in ipairs(wrap(paragraph, w)) do
+      gpu.set(1, y, line)
+      y = y + 1
+    end
+    y = y + 1
+  end
+  repeat until event.pull() == "key_down"
+end
+
+---------------------------------------------------------------- run
+
 -- Draw, then wait for events: a click on a button calls its function and
--- redraws what changed; any key quits.
+-- redraws what changed; any key quits. If the view does not fit into the
+-- resolution at start, a short text says what it needs instead.
 --   options.theme  the app's own theme (layer 2 in D22); only the
 --                  values it names change
 --   options.every  seconds: also call view() this often and redraw what
@@ -118,9 +187,14 @@ function ui.run(view, options)
   end
 
   local ok, err = pcall(function()
-    local theme = Theme.load(options.theme)     -- read once, at start
+    local theme = Theme.load(options.theme, gpu.getDepth()) -- read once, at start
+    E.setSize(w, h, theme.breakpoints)          -- the breakpoint, until the end
+    local probe = build(view, w, h, theme)
+    if probe.needW > w or probe.needH > h then  -- fit never grows either
+      tooSmall(gpu, w, h, probe.needW, probe.needH, theme)
+      return
+    end
     if options.fit then
-      local probe = build(view, w, h, theme)
       w, h = 1, 1                               -- start from nothing
       if not fit(probe.needW, probe.needH) then w, h = oldW, oldH end
     end
@@ -165,6 +239,7 @@ function ui.run(view, options)
     end
   end)
 
+  E.setSize(nil, nil)
   gpu.setForeground(oldFG)
   gpu.setBackground(oldBG)
   if resized then gpu.setResolution(oldW, oldH) end

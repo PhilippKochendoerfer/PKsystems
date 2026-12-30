@@ -5,7 +5,7 @@ SYNOPSIS
   ui-buttons [light]
 
 DESCRIPTION
-  The button sizes compact, normal and large, with and without edge,
+  The button sizes sm, md and lg, with and without edge,
   each next to a card, so buttons and cards can be told apart.
 
   Click the buttons; press any key to quit. The colours come from the

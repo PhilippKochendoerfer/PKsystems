@@ -12,6 +12,12 @@
 --   5. /usr/lib/pk/ui/themes/default.cfg  the default theme of the ui
 -- Layers 2 to 5 are merged into one theme when an app starts. What a
 -- theme contains is described in themes/default.cfg.
+--
+-- Lower colour depths (D28): a theme may have a part per depth, e.g.
+--   depth = { [4] = { colors = { raised = 0xCCCCCC } } }
+-- For each layer, from 5 up to 2, first its normal values are taken,
+-- then its part for the GPU's depth (1 or 4), if it has one. A theme
+-- needs such a part only for the values it changes itself.
 
 local serialization = require("serialization")
 
@@ -57,13 +63,30 @@ function M.readFile(path)
   return t
 end
 
--- The theme an app runs with: all layers from 5 up to 2.
-function M.load(appTheme)
-  local theme = M.readFile(M.DEFAULT_FILE)
-  if not theme then
+-- One layer on top of theme: its normal values, then its part for this
+-- colour depth. The parts themselves are not kept in the result.
+function M.apply(theme, layer, depth)
+  if not layer then return theme end
+  local normal = {}
+  for k, v in pairs(layer) do
+    if k ~= "depth" then normal[k] = v end
+  end
+  theme = M.merge(theme, normal)
+  local part = type(layer.depth) == "table" and layer.depth[depth]
+  if part then theme = M.merge(theme, part) end
+  return theme
+end
+
+-- The theme an app runs with: all layers from 5 up to 2, for a GPU of
+-- this colour depth (1, 4 or 8; default 8).
+function M.load(appTheme, depth)
+  depth = depth or 8
+  local default = M.readFile(M.DEFAULT_FILE)
+  if not default then
     error("default theme missing: " .. M.DEFAULT_FILE ..
           " (is the ui package installed completely?)", 0)
   end
+  local theme = M.apply({}, default, depth)
   local choice = M.readFile(M.CHOICE_FILE) or {}
   for _, name in ipairs(choice.use or {}) do
     local path = M.THEMES_DIR .. name .. ".cfg"
@@ -72,10 +95,10 @@ function M.load(appTheme)
       error("theme '" .. tostring(name) .. "' is chosen in " .. M.CHOICE_FILE ..
             " but not installed (" .. path .. ")", 0)
     end
-    theme = M.merge(theme, t)
+    theme = M.apply(theme, t, depth)
   end
-  theme = M.merge(theme, M.readFile(M.USER_FILE))
-  theme = M.merge(theme, appTheme)
+  theme = M.apply(theme, M.readFile(M.USER_FILE), depth)
+  theme = M.apply(theme, appTheme, depth)
   return theme
 end
 

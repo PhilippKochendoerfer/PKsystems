@@ -5,7 +5,7 @@ SYNOPSIS
   ui-bigtext [light]
 
 DESCRIPTION
-  Text in the sizes normal, large (variant title), huge and giant, and
+  Text in the sizes md, lg (variant title), xl and xxl, and
   the characters of the big fonts.
 
   Press any key to quit. The colours come from the

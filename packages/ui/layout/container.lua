@@ -17,7 +17,7 @@
 --            takes one cell per side; default from the theme (none).
 --            Lines suit containers without bg; half blocks lie flush
 --            against a filled area.
---   radius   round corners: "small", "medium", "large", "full" or a
+--   radius   round corners: "sm", "md", "lg", "full" or a
 --            number (see shape.lua). With a half block border its corners
 --            get round; without a border, a filled container (bg) gets
 --            round corners. Line borders ignore it ("round" is round).
@@ -31,6 +31,10 @@
 --            "start" (default), "center", "end" or "stretch" (as wide or
 --            as tall as the container)
 --   grow     a share of the free space, see text
+--
+-- Every option may give a value per breakpoint, e.g.
+-- padding = { base = 0, md = {1, 2} } (D29). Any element may have
+-- visibleFrom = "md" or hiddenFrom = "md"; a hidden child takes no space.
 
 local unicode = require("unicode")
 local E = require("pk.ui.element")
@@ -85,6 +89,12 @@ function container:measure(theme)
     error("unknown border style: " .. tostring(self.border), 0)
   end
   self.radius = shape.radiusOf(self:get("radius"))
+
+  local shown = {}                                     -- without hidden ones
+  for _, child in ipairs(self.children) do
+    if E.visible(child) then shown[#shown + 1] = child end
+  end
+  self.children = shown
 
   local w, h = 0, 0
   for i, child in ipairs(self.children) do

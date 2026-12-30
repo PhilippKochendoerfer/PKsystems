@@ -33,9 +33,9 @@ local function view()
       },
       ui.text("Options on single buttons:", {variant = "muted"}),
       ui.row {
-        ui.button("Large", press("Large"), {size = "large"}),
-        ui.button("Compact", press("Compact"), {size = "compact"}),
-        ui.button("Pill", press("Pill"), {size = "compact", radius = "full"}),
+        ui.button("Large", press("Large"), {size = "lg"}),
+        ui.button("Compact", press("Compact"), {size = "sm"}),
+        ui.button("Pill", press("Pill"), {size = "sm", radius = "full"}),
         ui.button("Square", press("Square"), {radius = false}),
       },
     },

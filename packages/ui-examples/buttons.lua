@@ -1,5 +1,5 @@
--- ui-buttons: an example for pk.ui. The button sizes (compact, normal,
--- large) with and without edge, each next to a card, so buttons and
+-- ui-buttons: an example for pk.ui. The button sizes (sm, md,
+-- lg) with and without edge, each next to a card, so buttons and
 -- cards can be told apart.
 -- All colours come from the theme.
 --   ui-buttons          dark (the default theme)
@@ -18,11 +18,11 @@ local last = "nothing yet"
 local function press(name) return function() last = name end end
 
 local LOOKS = {
-  {"compact",        "compact", false},
-  {"normal",         "normal",  false},
-  {"normal + edge",  "normal",  true},
-  {"large",          "large",   false},
-  {"large + edge",   "large",   true},
+  {"sm",       "sm", false},
+  {"md",       "md", false},
+  {"md + edge", "md", true},
+  {"lg",       "lg", false},
+  {"lg + edge", "lg", true},
 }
 
 local function view()
@@ -44,7 +44,7 @@ local function view()
       b("Square", {radius = false}),
       b("Pill", {radius = "full"}),
       ui.column { variant = "card",
-                  padding = size == "compact" and {0, 2} or {1, 2},
+                  padding = size == "sm" and {0, 2} or {1, 2},
         ui.text("A card, not a button"),
       },
     }

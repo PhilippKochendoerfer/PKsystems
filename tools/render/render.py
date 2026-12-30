@@ -9,15 +9,27 @@ PNG.
     python tools/render/render.py            all shots in shots.py
     python tools/render/render.py counter    only shots whose name
                                              starts with counter
+    python tools/render/render.py --tier 2 reactor
+                                             as on a GPU and screen of
+                                             tier 2, into .cache/tier2/
+
+A shot is drawn as on tier 3 unless it names another tier. --tier draws
+the chosen shots on that tier instead, at most as large as its screen,
+into tools/render/.cache/tier<N>/, so the pictures in docs/ stay as they
+are.
 
 Needs Python 3 with lupa (Lua) and Pillow:  pip install lupa pillow
 The font (font.hex of OpenComputers, 4.9 MB) is downloaded once into
 tools/render/.cache/.
 
 What is imitated, and how it is known:
-  - colours: as a GPU of tier 3 stores them, 240 colours of a 6x8x5
-    cube and 16 greys, rounded by OpenComputers' weighted distance
-    (read in OpenComputers master-MC1.12, util/PackedColor.scala)
+  - colours: as a GPU stores them, rounded by OpenComputers' weighted
+    distance (read in OpenComputers master-MC1.12, util/PackedColor.scala):
+    tier 3 (8 bit) 240 colours of a 6x8x5 cube and 16 greys, tier 2
+    (4 bit) a palette of 16 colours, tier 1 (1 bit) black for 0 and
+    white for any other colour (white: monochromeColor in the default
+    configuration, application.conf)
+  - screen sizes and colour depths per tier: Settings.scala, same source
   - characters: 8x16 pixels per cell, from OpenComputers' font.hex
   - not imitated: wide characters (none are used), the palette changed
     by programs, anything but the GPU calls the ui library makes
@@ -40,6 +52,20 @@ sys.path.insert(0, HERE)
 from shots import SHOTS  # noqa: E402
 
 # ------------------------------------------------------------- colours
+# What each tier of GPU and screen can do (Settings.scala): colour depth
+# in bits and the largest screen in characters.
+
+TIERS = {1: (1, (50, 16)), 2: (4, (80, 25)), 3: (8, (160, 50))}
+
+# Tier 2 (4 bit): 16 colours, which a program may change (not imitated).
+PALETTE4 = [0xFFFFFF, 0xFFCC33, 0xCC66CC, 0x6699FF,
+            0xFFFF33, 0x33CC33, 0xFF6699, 0x333333,
+            0xCCCCCC, 0x336699, 0x9933CC, 0x333399,
+            0x663300, 0x336600, 0xFF3333, 0x000000]
+
+# Tier 1 (1 bit): the colour of everything that is not black.
+MONOCHROME = 0xFFFFFF
+
 # Tier 3 (8 bit): 16 greys first, then the 6x8x5 colour cube.
 
 GREYS = [0xFF * (i + 1) // 17 for i in range(16)]
@@ -59,8 +85,12 @@ def delta(a, b):
     return 0.2126 * (ra - rb) ** 2 + 0.7152 * (ga - gb) ** 2 + 0.0722 * (ba - bb) ** 2
 
 
-def stored(color):
+def stored(color, depth=8):
     """The colour the GPU shows for a colour a program sets."""
+    if depth == 1:
+        return 0x000000 if color == 0 else MONOCHROME
+    if depth == 4:
+        return min(PALETTE4, key=lambda p: delta(color, p))
     grey = min(range(16), key=lambda i: delta(color, PALETTE[i]))
     r, g, b = rgb(color)
     cube = 16 + int(r * 5 / 0xFF + 0.5) * 40 + int(g * 7 / 0xFF + 0.5) * 5 + int(b * 4 / 0xFF + 0.5)
@@ -117,14 +147,14 @@ def installed_files(lua):
 
 LUA_OPENOS = r'''
 local py = ...
-local W, H = py.width, py.height
+local W, H, DEPTH = py.width, py.height, py.depth
 
 -- the GPU: a grid of cells {char, fg, bg}
-local cells, fg, bg = {}, 0xFFFFFF, 0x000000
+local cells, fg, bg = {}, py.stored(0xFFFFFF), py.stored(0x000000)
 local function clear()
   for y = 1, H do
     cells[y] = {}
-    for x = 1, W do cells[y][x] = {" ", 0xFFFFFF, 0x000000} end
+    for x = 1, W do cells[y][x] = {" ", fg, bg} end
   end
 end
 clear()
@@ -137,7 +167,9 @@ local gpu = {}
 function gpu.getResolution() return W, H end
 function gpu.maxResolution() return W, H end
 function gpu.setResolution() return false end -- the picture keeps its size
-function gpu.getDepth() return 8 end
+function gpu.getDepth() return DEPTH end
+function gpu.maxDepth() return DEPTH end
+function gpu.setDepth() return DEPTH end -- the picture keeps its tier
 function gpu.getForeground() return fg, false end
 function gpu.getBackground() return bg, false end
 function gpu.setForeground(c) local old = fg; fg = py.stored(c); return old, false end
@@ -240,6 +272,11 @@ local modules = {
   term = {clear = function() end, isAvailable = function() return true end},
   unicode = unicode,
   serialization = serialization,
+  filesystem = {
+    path = function(p) return (p:match("^(.*/)[^/]*$")) or "" end,
+    makeDirectory = function() return nil, "read only" end,
+    exists = function(p) return py.file(p) ~= nil end,
+  },
 }
 
 -- files: what the packages install, read from the repository
@@ -261,17 +298,26 @@ require = function(name)
   return loaded[name]
 end
 
-return function(program, ...)
+return function(before, program, ...)
+  if before then assert(load(before, "=before"))() end
   local real = assert(py.file(program), "program not found: " .. program)
   assert(loadfile(real))(...)
 end
 '''
 
 
-def run_shot(shot):
+def run_shot(shot, tier=None):
     lua = LuaRuntime(unpack_returned_tuples=True)
     files = installed_files(lua)
-    width, height = shot.get("size", (80, 25))
+    if shot.get("themes"):            # /etc/pk/theme.cfg, as D24 describes it
+        os.makedirs(CACHE, exist_ok=True)
+        choice = os.path.join(CACHE, "theme.cfg")
+        with open(choice, "w", encoding="utf-8") as f:
+            f.write("{ use = { " + ", ".join(f'"{t}"' for t in shot["themes"]) + " } }")
+        files["/etc/pk/theme.cfg"] = choice
+    depth, (max_w, max_h) = TIERS[tier or shot.get("tier", 3)]
+    width, height = shot.get("size", (max_w, max_h))
+    width, height = min(width, max_w), min(height, max_h)
     steps = list(shot.get("steps", []))
     frames = []
 
@@ -290,14 +336,14 @@ def run_shot(shot):
                         for x in range(1, width + 1)] for y in range(1, height + 1)])
 
     py = lua.table_from({
-        "width": width, "height": height,
-        "stored": stored,
+        "width": width, "height": height, "depth": depth,
+        "stored": lambda c: stored(c, depth),
         "file": lambda p: files.get(p),
         "next_event": next_event,
         "snapshot": snapshot,
     })
     start = lua.execute(LUA_OPENOS, py)
-    start(shot["program"], *shot.get("args", []))
+    start(shot.get("before"), shot["program"], *shot.get("args", []))
     return frames
 
 
@@ -339,15 +385,29 @@ def main():
     global FONT
     FONT = load_font()
     wanted = sys.argv[1:]
+    tier = None
+    if wanted[:1] == ["--tier"]:
+        if len(wanted) < 2 or wanted[1] not in ("1", "2", "3"):
+            raise SystemExit("--tier needs 1, 2 or 3")
+        tier, wanted = int(wanted[1]), wanted[2:]
     for shot in SHOTS:
         if wanted and not any(shot["name"].startswith(w) for w in wanted):
             continue
-        frames = run_shot(shot)
+        try:
+            frames = run_shot(shot, tier)
+        except Exception as e:
+            if not tier:
+                raise
+            # on a smaller tier a click may find nothing: skip, go on
+            print(f"{shot['name']}: skipped on tier {tier}: {str(e).splitlines()[0]}")
+            continue
         outputs = shot["out"] if isinstance(shot["out"], list) else [shot["out"]]
         if len(frames) < len(outputs):
             raise SystemExit(f"{shot['name']}: {len(frames)} frames, {len(outputs)} pictures asked")
         # the last frames, one per picture
         for frame, out in zip(frames[-len(outputs):], outputs):
+            if tier:
+                out = os.path.relpath(os.path.join(CACHE, f"tier{tier}", os.path.basename(out)), REPO)
             path = os.path.join(REPO, out)
             draw(crop(frame) if shot.get("crop") else frame, path)
             print(f"{shot['name']}: {out}")

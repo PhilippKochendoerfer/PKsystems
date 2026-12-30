@@ -20,7 +20,7 @@ local count = 0
 local function view()
   return ui.column { variant = "card", gap = 1,
     ui.text("Counter", {variant = "title"}),
-    ui.text(tostring(count), {size = "huge"}),
+    ui.text(tostring(count), {size = "xl"}),
     ui.row {
       ui.button("-1", function() count = count - 1 end),
       ui.button("+1", function() count = count + 1 end, {variant = "primary"}),
@@ -69,6 +69,29 @@ as named fields.
 | `fg`, `bg` | text and background colour: a number (`0xFF0000`) or a colour name of the theme (`"primary"`). Inherited by children. |
 | `grow` | share of the free space in the direction of the parent; two children with `grow = 1` get half each |
 | `variant` | a named look from the theme, see below |
+| `visibleFrom`, `hiddenFrom` | `"md"`: show the element only from that breakpoint up, or only below it; hidden, it takes no space |
+
+### Small and big screens
+
+The theme names breakpoints by the size of the screen in characters,
+width and height (D29): `breakpoints = { md = { 80, 20 }, lg = { 120, 40 } }`,
+about tier 2 and tier 3. A breakpoint is reached when the screen is at
+least that wide and that tall; below all of them is `base` (tier 1,
+50 x 16). Any option may give a value per breakpoint, on an element or
+in a theme:
+
+```lua
+ui.button("Save", save, { size = { base = "sm", md = "lg" } })
+ui.text("Heat", { visibleFrom = "md" })        -- not on tier 1
+local length = ui.from("md") and 30 or 20       -- the app's own values
+```
+
+The largest breakpoint reached that has a value counts, otherwise
+`base`. The breakpoint is the one of the resolution when the app starts
+and stays until it ends. The default theme makes buttons `sm`, titles
+`md` and the padding of cards smaller below `md`. If a view does not fit
+at all, the ui says how much space it needs instead of showing it cut
+off.
 
 ### Containers: `column`, `row`, `screen`
 
@@ -79,7 +102,7 @@ as named fields.
 | `align` | across the direction: `"start"` (default), `"center"`, `"end"`, `"stretch"` |
 | `border` | lines `"single"`, `"double"`, `"thick"`, `"round"`, or half blocks `"full"`, `"half"`. Lines suit containers without `bg`; half blocks lie flush against a filled area. |
 | `title` | text in the top border |
-| `radius` | round corners: `"small"`, `"medium"`, `"large"`, `"full"` or a number |
+| `radius` | round corners: `"sm"`, `"md"`, `"lg"`, `"full"` or a number |
 
 When there is not enough space, children are placed in order and the
 last ones are cut off (#29).
@@ -88,7 +111,7 @@ last ones are cut off (#29).
 
 | Option | Meaning |
 | --- | --- |
-| `size` | `"normal"` (1 row), `"large"` (2 rows, 3 cells per character), `"huge"` (4 rows, 6 cells), `"giant"` (8 rows, 12 cells) |
+| `size` | `"md"` (1 row, the font of the screen), `"lg"` (2 rows, 3 cells per character), `"xl"` (4 rows, 6 cells), `"xxl"` (8 rows, 12 cells) |
 
 Big text is drawn from pixel fonts with braille characters or half
 blocks; it has ASCII, `ÄÖÜäöüß` and `°`. Other characters show as `?`.
@@ -97,9 +120,9 @@ blocks; it has ASCII, `ÄÖÜäöüß` and `°`. Other characters show as `?`.
 
 | Option | Meaning |
 | --- | --- |
-| `size` | `"compact"` (1 row), `"normal"` (half a cell above and below the label), `"large"` (3 full rows) |
+| `size` | `"sm"` (1 row), `"md"` (half a cell above and below the label), `"lg"` (3 full rows) |
 | `padding` | space around the label (theme `{0, 2}`) |
-| `radius` | round corners; on `compact`, `"full"` gives a pill `◖ label ◗`; `false` is square |
+| `radius` | round corners; on `sm`, `"full"` gives a pill `◖ label ◗`; `false` is square |
 | `edge` | `true`: a darker bottom edge, like a key |
 
 The whole rectangle reacts to clicks.
@@ -114,10 +137,11 @@ how it looks. The default theme is neutral, flat and dark.
 | `default`, `primary`, `danger`, `neutral` | button | grey, accent colour, red, a second grey |
 | `card` | column, row | a filled area with padding and round corners |
 | `muted` | text | less important text |
-| `title` | text | big text (`size = "large"`) |
+| `title` | text | big text (`size = "lg"`) |
 
 Colour names of the default theme: `page`, `surface`, `raised`, `text`,
-`muted`, `primary`, `danger`, `neutral`, `onColor`.
+`muted`, `primary`, `danger`, `neutral`, `onColor`, `track` (the empty
+part of a bar).
 
 A value is looked up in these layers, the highest first (D22, D24):
 
@@ -132,6 +156,23 @@ Each layer names only what it changes. Theme files are Lua tables in the
 format of the default theme; copy it to start your own. The ui ships a
 light theme: put `{ use = { "light" } }` into `/etc/pk/theme.cfg`. The
 theme is read when a program starts.
+
+GPUs of tier 1 and 2 have fewer colours: 2 (1 bit) and a palette of 16
+with only four greys (4 bit). A theme may say how it looks there, in a
+part per colour depth (D28):
+
+```lua
+{
+  colors = { raised = 0x4B4B4B },
+  depth = {
+    [4] = { colors = { raised = 0xCCCCCC } },   -- tier 2
+  },
+}
+```
+
+The ui asks the GPU for its depth at start. In each layer, first its
+normal values count, then its part for that depth. A theme needs a part
+only for what it changes itself; the rest comes from the layers below.
 
 ## `ui.run(view, options)`
 

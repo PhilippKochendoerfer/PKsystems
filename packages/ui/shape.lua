@@ -7,7 +7,7 @@
 -- (foreground = fill colour, background = the colour behind).
 --
 -- Radius, in dots:
---   "small" = 2, "medium" = 4, "large" = 8, "full" = as round as possible
+--   "sm" = 2, "md" = 4, "lg" = 8, "full" = as round as possible
 --   or a number. Always limited to half the shorter side.
 -- Small radii look alike (2 and 3 remove the same dot, seen in Ocelot),
 -- hence the named steps.
@@ -19,7 +19,7 @@ local unicode = require("unicode")
 
 local M = {}
 
-M.RADIUS = {small = 2, medium = 4, large = 8, full = math.huge}
+M.RADIUS = {sm = 2, md = 4, lg = 8, full = math.huge}
 
 -- bit of the dot in column c (0..1), row r (0..3) of a braille character
 local BIT = {

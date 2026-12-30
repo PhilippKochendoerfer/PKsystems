@@ -9,10 +9,10 @@
 -- (g, j, p, q, y, comma). One pixel of space follows every glyph.
 --
 -- Sizes (cells per character, rows):
---   large   braille, the font as it is       3 cells,  2 rows
---   huge    braille, 10x16 pixels            6 cells,  4 rows
---   giant   half blocks, 10x16 pixels        12 cells, 8 rows
--- huge and giant use the hand drawn glyphs of font16.lua (digits and
+--   lg      braille, the font as it is       3 cells,  2 rows
+--   xl      braille, 10x16 pixels            6 cells,  4 rows
+--   xxl     half blocks, 10x16 pixels        12 cells, 8 rows
+-- xl and xxl use the hand drawn glyphs of font16.lua (digits and
 -- letters); every other character is the 5x8 glyph with each pixel
 -- doubled. Smoothing doubled pixels by rule was tried and did not look
 -- better (tested in Ocelot).
@@ -22,9 +22,9 @@ local unicode = require("unicode")
 local M = {}
 
 M.SIZES = {
-  large = {mode = "braille", scale = 1},
-  huge  = {mode = "braille", scale = 2},
-  giant = {mode = "half",    scale = 2},
+  lg  = {mode = "braille", scale = 1},
+  xl  = {mode = "braille", scale = 2},
+  xxl = {mode = "half",    scale = 2},
 }
 
 local W, H = 5, 8              -- glyph size in pixels

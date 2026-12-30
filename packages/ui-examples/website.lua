@@ -27,7 +27,7 @@ local PRODUCTS = {
 ---------------------------------------------------------------- parts
 local function nav(name)
   return ui.button(name, function() page = name end,
-                   {size = "compact", variant = page == name and "primary" or "default"})
+                   {size = "sm", variant = page == name and "primary" or "default"})
 end
 
 local function header()
@@ -36,7 +36,7 @@ local function header()
     ui.spacer(),
     nav("Home"), nav("Products"), nav("About"),
     ui.text("  Cart (" .. cart .. ")", {variant = "muted"}),
-    ui.button("Sign in", function() end, {size = "compact", variant = "primary"}),
+    ui.button("Sign in", function() end, {size = "sm", variant = "primary"}),
   }
 end
 
@@ -55,13 +55,13 @@ local function feature(title, line1, line2)
       ui.text(line1, {variant = "muted"}),
       ui.text(line2, {variant = "muted"}),
     },
-    ui.button("Learn more", function() page = "About" end, {size = "compact"}),
+    ui.button("Learn more", function() page = "About" end, {size = "sm"}),
   }
 end
 
 local function stat(number, label)
   return ui.column { variant = "card", grow = 1, align = "center",
-    ui.text(number, {size = "huge", fg = "primary"}),
+    ui.text(number, {size = "xl", fg = "primary"}),
     ui.text(label, {variant = "muted"}),
   }
 end
@@ -70,7 +70,7 @@ end
 local function home()
   return ui.column { gap = 2, align = "stretch",
     ui.column { gap = 1,
-      ui.text("Graphical surfaces for OC", {size = "large"}),
+      ui.text("Graphical surfaces for OC", {size = "lg"}),
       ui.text("Desktop, mobile and terminal for OpenComputers, built on OpenOS.",
               {variant = "muted"}),
       ui.row { gap = 2,
