@@ -393,7 +393,14 @@ def main():
     for shot in SHOTS:
         if wanted and not any(shot["name"].startswith(w) for w in wanted):
             continue
-        frames = run_shot(shot, tier)
+        try:
+            frames = run_shot(shot, tier)
+        except Exception as e:
+            if not tier:
+                raise
+            # on a smaller tier a click may find nothing: skip, go on
+            print(f"{shot['name']}: skipped on tier {tier}: {str(e).splitlines()[0]}")
+            continue
         outputs = shot["out"] if isinstance(shot["out"], list) else [shot["out"]]
         if len(frames) < len(outputs):
             raise SystemExit(f"{shot['name']}: {len(frames)} frames, {len(outputs)} pictures asked")
