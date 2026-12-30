@@ -6,7 +6,7 @@ and redraws only what changed.
 
 ![ui-website, an example program built with ui](../ui-examples/docs/website.png)
 
-Version 0.1.0, a prototype: the API may still change.
+Version 0.1.1, a prototype: the API may still change.
 Target: OpenComputers 1.8.8 with OpenOS. Tested in Ocelot (OpenOS 1.8.9,
 GPU tier 3, 160x50); not yet tested in game, nor on tier 1 or 2.
 
@@ -138,6 +138,8 @@ theme is read when a program starts.
 | Option | Meaning |
 | --- | --- |
 | `theme` | the app's own theme (layer 2) |
+| `every` | seconds: also call `view()` this often and redraw what changed, for values that change on their own (a clock, a reactor); clicks do not hold it back |
+| `fit` | `true`: while the app runs, the screen gets the smallest resolution its content fits in, with the same aspect ratio as before. Everything gets as big as the screen allows, without new black edges; e.g. reactor-ui needs 74×23 and gets that on a tier 3 screen (160×50), about twice as big. If the content grows, the resolution grows too; the old one comes back at the end. |
 | `debug` | `true`: the bottom right corner shows how many elements a click redrew |
 
 ## Not yet

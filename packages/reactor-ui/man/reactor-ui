@@ -1,0 +1,20 @@
+NAME
+  reactor-ui - show and switch the reactor regulation
+
+SYNOPSIS
+  reactor-ui
+
+DESCRIPTION
+  Shows what the service reactord (package reactor) measures, once a
+  second: the energy buffer and its target, the rods, what is produced
+  and used, the yield in RF per mB of fuel, the heat and the fuel.
+
+  Auto and Manual switch the mode. The buttons -10, -1, +1 and +10
+  move the target of the buffer in auto mode, and the rods in manual
+  mode. Changes are kept, as with the reactor command.
+
+  Any key quits. The regulation goes on: it runs in reactord, not in
+  this program. Start it first with: reactor on
+
+SEE ALSO
+  man reactor
