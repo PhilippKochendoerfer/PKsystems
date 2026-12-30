@@ -43,17 +43,17 @@ end
 local function buttons(c)
   local manual = c.mode == "manual"
   local value = manual and (c.level or c.status.rods or 0) or c.target
-  return ui.row {
+  return ui.row { align = "center",
     ui.button("Auto", function() change({ mode = "auto" }) end,
-      { size = "compact", variant = manual and "default" or "primary" }),
+      { variant = manual and "default" or "primary" }),
     ui.button("Manual", function() change({ mode = "manual" }) end,
-      { size = "compact", variant = manual and "primary" or "default" }),
+      { variant = manual and "primary" or "default" }),
     ui.text(manual and "   Rods  " or "   Target", { variant = "muted" }),
-    ui.button("-10", nudge(c, -10), { size = "compact" }),
-    ui.button("-1", nudge(c, -1), { size = "compact" }),
+    ui.button("-10", nudge(c, -10)),
+    ui.button("-1", nudge(c, -1)),
     ui.text(string.format("%3d %%", value)),
-    ui.button("+1", nudge(c, 1), { size = "compact" }),
-    ui.button("+10", nudge(c, 10), { size = "compact" }),
+    ui.button("+1", nudge(c, 1)),
+    ui.button("+10", nudge(c, 10)),
   }
 end
 
@@ -109,4 +109,5 @@ local function view()
   }
 end
 
-ui.run(view, { every = 1 })
+-- fit: as big as the screen allows.
+ui.run(view, { every = 1, fit = true })

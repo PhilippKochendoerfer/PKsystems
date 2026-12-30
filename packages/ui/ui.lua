@@ -84,6 +84,12 @@ end
 --                  values it names change
 --   options.every  seconds: also call view() this often and redraw what
 --                  changed, for values that change on their own
+--   options.fit    true: while the app runs, the screen gets the smallest
+--                  resolution its content fits in, with the same aspect
+--                  ratio as before, so everything gets as big as the
+--                  screen allows and no new black edges appear. If the
+--                  content grows later, the resolution grows too (never
+--                  shrinks again). The old one comes back at the end.
 --   options.debug  true: show how much each click redraws (development)
 -- Options belong to this run only: the library itself stays loaded and is
 -- shared by all programs until reboot.
@@ -91,17 +97,43 @@ end
 function ui.run(view, options)
   options = options or {}
   local gpu = component.gpu
-  local w, h = gpu.getResolution()
+  local oldW, oldH = gpu.getResolution()
   local oldFG, oldBG = gpu.getForeground(), gpu.getBackground()
+  local w, h = oldW, oldH
+  local resized = false
   local every = tonumber(options.every)
   if every and every <= 0 then every = nil end
 
+  -- fit: the smallest resolution with the old aspect ratio that holds
+  -- needW x needH; true if it changed.
+  local function fit(needW, needH)
+    local f = math.min(1, math.max(needW / oldW, needH / oldH))
+    local rw = math.max(w, math.ceil(oldW * f))   -- never shrink again
+    local rh = math.max(h, math.ceil(oldH * f))
+    if rw == w and rh == h then return false end
+    if not gpu.setResolution(rw, rh) then return false end
+    resized = true
+    w, h = gpu.getResolution()
+    return true
+  end
+
   local ok, err = pcall(function()
     local theme = Theme.load(options.theme)     -- read once, at start
+    if options.fit then
+      local probe = build(view, w, h, theme)
+      w, h = 1, 1                               -- start from nothing
+      if not fit(probe.needW, probe.needH) then w, h = oldW, oldH end
+    end
     local root = build(view, w, h, theme)
     drawAll(gpu, root, w, h)
     local function redraw()
       local new = build(view, w, h, theme)
+      if options.fit and (new.needW > w or new.needH > h)
+          and fit(new.needW, new.needH) then
+        root = build(view, w, h, theme)          -- a new size: all again
+        drawAll(gpu, root, w, h)
+        return
+      end
       local redrawn, total = drawChanges(gpu, root, new)
       root = new
       if options.debug then showDebug(gpu, w, h, redrawn, total) end
@@ -135,6 +167,7 @@ function ui.run(view, options)
 
   gpu.setForeground(oldFG)
   gpu.setBackground(oldBG)
+  if resized then gpu.setResolution(oldW, oldH) end
   term.clear()
   if not ok then error(err, 0) end
 end

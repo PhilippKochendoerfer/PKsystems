@@ -82,7 +82,8 @@ the mod; `sim.new({size = 10})` is a bigger one. The library never
 prints or asks anything.
 
 Tests: `python tools/net/net.py reactor` (needs lupa). Tested on the
-PC with the simulated reactor; not yet in game.
+PC and in Ocelot with the simulated reactor; not yet in game with a
+real one.
 
 ## Files
 

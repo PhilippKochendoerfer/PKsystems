@@ -29,7 +29,10 @@ Any key quits. The regulation goes on: it runs in the rc service
 - `ui.run(view, {every = 1})` builds the screen once a second from
   `reactor.running` (the controller of reactord) and redraws what
   changed.
+- `fit = true` gives the screen the smallest resolution the content
+  fits in, keeping its aspect ratio: 74×23 on a tier 3 screen, so
+  everything is about twice as big.
 - Clicks call `reactor.change`, the same function the `reactor` command
   uses.
 
-Not yet tested in Ocelot or in game.
+Tested in Ocelot (GPU tier 3) with the simulated reactor; not yet in game.

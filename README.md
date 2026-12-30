@@ -34,6 +34,8 @@ card, packages come on a disk: insert it and type `install`.
 | [auth-server](packages/auth-server/README.md) | The auth server that keeps the accounts |
 | [dns](packages/dns/README.md) | Names for network cards: `dns lookup`, `dns register` |
 | [dns-server](packages/dns-server/README.md) | The dns server that keeps the names |
+| [reactor](packages/reactor/README.md) | Regulates an Extreme Reactors reactor: keeps its energy buffer at a target |
+| [reactor-ui](packages/reactor-ui/README.md) | The reactor regulation on the screen |
 
 `pk search` lists them in game. In game, `man <program>` explains a
 program, e.g. `man pk`.

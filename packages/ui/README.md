@@ -139,6 +139,7 @@ theme is read when a program starts.
 | --- | --- |
 | `theme` | the app's own theme (layer 2) |
 | `every` | seconds: also call `view()` this often and redraw what changed, for values that change on their own (a clock, a reactor); clicks do not hold it back |
+| `fit` | `true`: while the app runs, the screen gets the smallest resolution its content fits in, with the same aspect ratio as before. Everything gets as big as the screen allows, without new black edges; e.g. reactor-ui needs 74×23 and gets that on a tier 3 screen (160×50), about twice as big. If the content grows, the resolution grows too; the old one comes back at the end. |
 | `debug` | `true`: the bottom right corner shows how many elements a click redrew |
 
 ## Not yet

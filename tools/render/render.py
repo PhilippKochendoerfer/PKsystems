@@ -136,6 +136,7 @@ end
 local gpu = {}
 function gpu.getResolution() return W, H end
 function gpu.maxResolution() return W, H end
+function gpu.setResolution() return false end -- the picture keeps its size
 function gpu.getDepth() return 8 end
 function gpu.getForeground() return fg, false end
 function gpu.getBackground() return bg, false end
