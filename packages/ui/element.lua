@@ -60,6 +60,53 @@ function M.sameRect(a, b)
   return a.x == b.x and a.y == b.y and a.w == b.w and a.h == b.h
 end
 
+---------------------------------------------------------------- breakpoints
+-- Layouts by screen width (D29). The theme names breakpoints in
+-- characters, e.g. breakpoints = { md = 80, lg = 160 }; below the lowest
+-- is "base". ui.run sets the width once, when the app starts.
+
+local width, points = nil, nil   -- points: {name, from} by from, largest first
+
+function M.setWidth(w, breakpoints)
+  width, points = w, {}
+  for name, from in pairs(breakpoints or {}) do
+    points[#points + 1] = {name, from}
+  end
+  table.sort(points, function(a, b) return a[2] > b[2] end)
+end
+
+-- Is the width at breakpoint name or above? "base" always is.
+function M.from(name, level)
+  if not width then
+    error("breakpoints are known only while ui.run runs", (level or 1) + 1)
+  end
+  if name == "base" then return true end
+  for _, p in ipairs(points) do
+    if p[1] == name then return width >= p[2] end
+  end
+  error("unknown breakpoint: " .. tostring(name), (level or 1) + 1)
+end
+
+-- A value per breakpoint is a table with names, not a list:
+-- { base = "sm", md = "md" }. Gives the value for the width now: the
+-- largest breakpoint reached that has one, else base. Other values stay
+-- as they are; so does a list such as padding = {1, 2}.
+function M.pick(v)
+  if type(v) ~= "table" or v[1] ~= nil or not width then return v end
+  for _, p in ipairs(points) do
+    if width >= p[2] and v[p[1]] ~= nil then return v[p[1]] end
+  end
+  return v.base
+end
+
+-- visibleFrom = "md": only from md up; hiddenFrom = "md": only below md.
+function M.visible(el)
+  local o = el.opts or {}
+  if o.visibleFrom and not M.from(o.visibleFrom, 2) then return false end
+  if o.hiddenFrom and M.from(o.hiddenFrom, 2) then return false end
+  return true
+end
+
 ---------------------------------------------------------------- options
 
 function M.paddingOf(p)
@@ -93,7 +140,7 @@ M.element = element
 function element:resolve(theme)
   local style = theme[self.kind] or {}
   if style.variants then
-    local name = self.opts.variant or "default"
+    local name = M.pick(self.opts.variant) or "default"
     local variant = style.variants[name]
     if not variant then
       error("unknown variant for " .. self.kind .. ": " .. tostring(name), 0)
@@ -105,10 +152,11 @@ function element:resolve(theme)
   self.bg = Theme.color(theme, self:get("bg"))
 end
 
--- One value: the element's own option wins, otherwise the theme's.
+-- One value: the element's own option wins, otherwise the theme's. Both
+-- may give a value per breakpoint (D29).
 function element:get(name)
-  local v = self.opts[name]
-  if v == nil then v = self.style[name] end
+  local v = M.pick(self.opts[name])
+  if v == nil then v = M.pick(self.style[name]) end
   return v
 end
 

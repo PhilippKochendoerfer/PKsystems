@@ -55,7 +55,7 @@ end
 
 local function new(s, options)
   options = options or {}
-  if options.size ~= nil and not SIZES[options.size] then
+  if type(options.size) == "string" and not SIZES[options.size] then
     error("unknown text size: " .. tostring(options.size), 2)
   end
   return setmetatable({

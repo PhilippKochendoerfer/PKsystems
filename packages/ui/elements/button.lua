@@ -107,7 +107,7 @@ end
 
 local function new(label, onClick, options)
   options = options or {}
-  if options.size ~= nil and not SIZES[options.size] then
+  if type(options.size) == "string" and not SIZES[options.size] then
     error("unknown button size: " .. tostring(options.size), 2)
   end
   return setmetatable({
