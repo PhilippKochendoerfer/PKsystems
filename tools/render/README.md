@@ -14,6 +14,7 @@ Python) and [Pillow](https://pypi.org/project/pillow/):
 pip install lupa pillow
 python tools/render/render.py            # all pictures
 python tools/render/render.py website    # those whose name starts with website
+python tools/render/render.py --tier 2 reactor   # as on tier 2, see below
 ```
 
 The first run downloads the font of OpenComputers (`font.hex`, 4.9 MB)
@@ -36,7 +37,16 @@ where the picture goes (`packages/<name>/docs/`, D23). For example:
 
 A step `"+1"` clicks the first place on the screen where the text `+1`
 stands; `(x, y)` clicks a cell. `crop` cuts the picture down to what
-the program drew.
+the program drew. `tier` draws a shot as on a GPU and screen of tier 1
+or 2 instead of 3; `before` is Lua code run before the program, e.g. to
+start a simulated reactor for `reactor-ui`.
+
+## Lower tiers
+
+`--tier 1` or `--tier 2` draws the chosen shots with the colours and
+the largest screen of that tier, into `tools/render/.cache/tier<N>/`,
+so the pictures in the documentation stay as they are. For checking
+how a program looks on a smaller computer.
 
 ## How it works
 
@@ -54,13 +64,17 @@ character.
 
 How close it is, and how that is known:
 
-- **Colours:** as a GPU of tier 3 stores them: 16 greys and a cube of
-  6 x 8 x 5 colours, a colour rounded to the nearest by OpenComputers'
-  weighting of red, green and blue (read in OpenComputers master-MC1.12,
-  `util/PackedColor.scala`).
+- **Colours:** as a GPU stores them, a colour rounded to the nearest by
+  OpenComputers' weighting of red, green and blue (read in
+  OpenComputers master-MC1.12, `util/PackedColor.scala`). Tier 3: 16
+  greys and a cube of 6 x 8 x 5 colours. Tier 2: a palette of 16
+  colours. Tier 1: black for the colour 0, white for any other (white
+  is `monochromeColor` in the default `application.conf`).
+- **Sizes per tier:** 50 x 16, 80 x 25 and 160 x 50 characters
+  (`Settings.scala`, same source).
 - **Characters:** the glyphs of OpenComputers' `font.hex`, the font the
   game draws with (read in the same source).
 - **Not imitated:** wide characters, palettes changed by a program,
-  screens of tier 1 and 2, and anything but the GPU calls, files and
+  and anything but the GPU calls, files and
   events the ui library uses. Not yet compared side by side with
   Ocelot.
