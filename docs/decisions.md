@@ -210,3 +210,25 @@ updates, checks and searches the packages as they are on main. Tags
 (D2) mark tested states and are used for `name@version`, e.g. to go
 back to an older version.
 Why: main counts as stable: it holds only finished versions (D25).
+
+## D28 Themes for lower colour depths
+2026-12-30. Adds to D22 and D24.
+- A theme may contain a part for each lower colour depth, e.g.
+  `depth = { [4] = { colors = { raised = 0xCCCCCC } }, [1] = {...} }`.
+  It holds what a theme holds anywhere else: colours, defaults per
+  element kind, variants.
+- When an app starts, the ui asks the GPU for its colour depth
+  (`gpu.getDepth()`: 1, 4 or 8). For each layer of D22, from the lowest
+  up, it takes first the layer's normal values, then its part for this
+  depth, if there is one. Depth 8 has no part of its own.
+- A theme needs a part only for the values it changes itself; the rest,
+  including the parts for lower depths, comes from the layers below.
+- The default theme brings parts for 4 and 1, so apps look right on
+  tier 1 and 2 without doing anything themselves. Apps still say only
+  what an element is (`variant = "primary"`).
+Why: at 4 bit the GPU has 16 fixed colours, with only four greys, so
+the greys of the default theme all become 0x333333; at 1 bit anything
+but 0 is white (read in OpenComputers master-MC1.12, PackedColor.scala,
+seen in the renderer). Colours for tier 3 cannot be made to work on
+lower tiers by rounding. A higher layer always wins, as everywhere in
+D22, so a user's or an app's colour is never replaced unseen.

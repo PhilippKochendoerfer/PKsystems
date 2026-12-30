@@ -133,6 +133,23 @@ format of the default theme; copy it to start your own. The ui ships a
 light theme: put `{ use = { "light" } }` into `/etc/pk/theme.cfg`. The
 theme is read when a program starts.
 
+GPUs of tier 1 and 2 have fewer colours: 2 (1 bit) and a palette of 16
+with only four greys (4 bit). A theme may say how it looks there, in a
+part per colour depth (D28):
+
+```lua
+{
+  colors = { raised = 0x4B4B4B },
+  depth = {
+    [4] = { colors = { raised = 0xCCCCCC } },   -- tier 2
+  },
+}
+```
+
+The ui asks the GPU for its depth at start. In each layer, first its
+normal values count, then its part for that depth. A theme needs a part
+only for what it changes itself; the rest comes from the layers below.
+
 ## `ui.run(view, options)`
 
 | Option | Meaning |

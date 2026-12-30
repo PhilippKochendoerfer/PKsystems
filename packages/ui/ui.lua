@@ -118,7 +118,7 @@ function ui.run(view, options)
   end
 
   local ok, err = pcall(function()
-    local theme = Theme.load(options.theme)     -- read once, at start
+    local theme = Theme.load(options.theme, gpu.getDepth()) -- read once, at start
     if options.fit then
       local probe = build(view, w, h, theme)
       w, h = 1, 1                               -- start from nothing
