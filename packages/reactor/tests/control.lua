@@ -38,7 +38,8 @@ end)
 test("auto mode starts from where the rods are", function()
   now = 0
   local r = sim.new({ clock = clock, stored = 5000000 })
-  r.setAllControlRodLevels(70)
+  r.setAllControlRodLevels(70.0)
+  now = now + 1
   local c = controller(r)
   eq(c:step().rods, 70, "at the target: no jump")
 end)
@@ -85,7 +86,8 @@ end)
 test("no load: rods in, and a full buffer is noticed", function()
   now = 0
   local r = sim.new({ clock = clock, load = 0, stored = 10000000 })
-  r.setAllControlRodLevels(0)
+  r.setAllControlRodLevels(0.0)
+  now = now + 1
   local c = controller(r, { mode = "manual", level = 0 })
   local s = run(c, 60)
   ok(s.full, "full while rods are out")
@@ -132,15 +134,51 @@ test("reactor errors end up in the status", function()
   c = controller(r)
   ok(c:step().error:find("not connected"), "not connected")
   r = sim.new({ clock = clock })
-  r.getEnergyStored = function() error("Unable to access reactor - port is not connected") end
+  r.getEnergyStored = function() return nil, "java.lang.Exception: Unable to access reactor" end
   c = controller(r)
-  ok(c:step().error:find("Unable to access"), "an error raised by a call")
+  ok(c:step().error:find("Unable to access"), "nil and a message, as the port gives")
+  r = sim.new({ clock = clock })
+  r.getEnergyStored = function() error("boom") end
+  c = controller(r)
+  ok(c:step().error:find("boom"), "an error raised by a call")
+  r = sim.new({ clock = clock })
+  r.getControlRodLevel = function() return nil end
+  c = controller(r)
+  ok(c:step().error:find("getControlRodLevel"), "nil without a message: no crash")
 end)
 
-test("the simulated port refuses levels outside 0-100, as the real one", function()
+test("the simulated port behaves as the real one", function()
+  now = 0
   local r = sim.new({ clock = clock })
-  ok(not pcall(r.setAllControlRodLevels, 101))
-  ok(not pcall(r.setAllControlRodLevels, -1))
-  ok(not pcall(r.getControlRodLevel, 4), "index starts at 0, 4 rods")
-  ok(pcall(r.getControlRodLevel, 0))
+  eq(r.getControlRodLevel(0.0), 100, "a float index")
+  local value, why = r.getControlRodLevel(4.0)
+  ok(value == nil and why:find("out of bounds"), "index starts at 0, 4 rods")
+  r.setAllControlRodLevels(40.0)
+  eq(r.getControlRodLevel(0.0), 100, "not yet: on the next server tick")
+  now = now + 0.05
+  eq(r.getControlRodLevel(0.0), 40, "a tick later")
+  r.setAllControlRodLevels(101.0)
+  now = now + 1
+  eq(r.getControlRodLevel(0.0), 40, "outside 0-100: nothing happens")
+  ok(r.serverLog[#r.serverLog]:find("valid range"), "only the server log knows")
+  value, why = r.setAllControlRodLevels()
+  ok(value == nil and why:find("Insufficient"), "no argument: nil and a message")
+  if math.type then -- Lua 5.3: integers are not floats
+    value, why = r.getControlRodLevel(0)
+    ok(value == nil and why:find("expected Number"), "an integer index: nil and a message")
+    r.setAllControlRodLevels(20)
+    now = now + 1
+    eq(r.getControlRodLevel(0.0), 40, "an integer level: nothing happens")
+    ok(r.serverLog[#r.serverLog]:find("expected Number"), "only the server log knows")
+  end
+end)
+
+test("the controller sends floats, so the rods really move", function()
+  now = 0
+  local r = sim.new({ clock = clock, stored = 9000000 })
+  local c = controller(r, { mode = "manual", level = 30 })
+  c:step()
+  now = now + 1
+  eq(c:step().rods, 30, "read back from the port")
+  eq(#r.serverLog, 0, "no errors on the server")
 end)

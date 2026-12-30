@@ -5,8 +5,12 @@
 --   local r = sim.new()        -- the same calls as component br_reactor
 --   r.setLoad(800)             -- what the machines take, RF per tick
 --
--- Only the calls pk.reactor uses, with the same results and errors as
--- the real port (read in ExtremeReactors 1.12.2-0.4.5.68). The physics
+-- Only the calls pk.reactor uses, and they behave as on the real port
+-- (read in ExtremeReactors 1.12.2-0.4.5.68 with ZeroCore 1.12.2-0.1.2.9
+-- and OpenComputers master-MC1.12; see pk.reactor): numbers must be
+-- floats (in Lua 5.3: 0.0, not 0); a failing call returns nil and a
+-- message; calls that set something act a tick later, and their errors
+-- go to r.serverLog instead of the program. The physics
 -- is made up and much simpler: heat follows the rods with a delay, the
 -- output follows the heat. Only the heat brake is the mod's own formula
 -- (RadiationHelper.radiate): hot fuel makes less heat from the same
@@ -72,38 +76,63 @@ function sim.new(options)
     end
   end
 
-  local function rodIndex(i)
-    if type(i) ~= "number" then
-      error("Invalid argument 0, expected Number")
-    end
-    i = math.floor(i + 0.5)
-    if i < 0 or i >= 4 then
-      error(string.format("Invalid argument %d, control rod index is out of bounds", i))
-    end
+  -- ZeroCore takes only a Java Double, which OpenComputers makes of a
+  -- Lua float; an integer comes as a Long (Lua 5.3). Lua 5.2 has no
+  -- integers, so there any number passes here (not checked on the port).
+  local function isDouble(x)
+    if type(x) ~= "number" then return false end
+    return not math.type or math.type(x) == "float"
   end
 
-  local function rodLevel(n)
-    if type(n) ~= "number" then
-      error("Invalid argument 0, expected Number")
-    end
-    n = math.floor(n + 0.5)
-    if n < 0 or n > 100 then
-      error("Invalid argument 0, valid range is 0 : 100")
-    end
-    return n
+  -- What a failing call gives: nil and the message, wrapped by ZeroCore.
+  local function failed(class, text)
+    return nil, "java.lang." .. class .. ": " .. text
   end
 
   local r = { type = "br_reactor", address = "simulated", simulated = true }
+  r.serverLog = {} -- errors of calls that set something
+
+  -- Calls that set something: checked and done on the next server tick.
+  local pending = {}
+  local function later(fn)
+    pending[#pending + 1] = { due = clock() + 0.05, fn = fn }
+  end
+  local realAdvance = advance
+  advance = function()
+    local now = clock()
+    local left = {}
+    for _, p in ipairs(pending) do
+      if now >= p.due then
+        realAdvance() -- up to now, then act
+        local ok, why = pcall(p.fn)
+        if not ok then r.serverLog[#r.serverLog + 1] = tostring(why) end
+      else
+        left[#left + 1] = p
+      end
+    end
+    pending = left
+    realAdvance()
+  end
+
+  local function level(n)
+    if not isDouble(n) then error("Invalid argument 0, expected Number", 0) end
+    n = math.floor(n + 0.5)
+    if n < 0 or n > 100 then error("Invalid argument 0, valid range is 0 : 100", 0) end
+    return n
+  end
   r.getConnected = function() return true end
   r.getMultiblockAssembled = function() return true end
   r.isActivelyCooled = function() return false end
   r.getActive = get("active")
-  r.setActive = function(on)
-    if type(on) ~= "boolean" then
-      error("Invalid argument 0, expected Boolean")
+  r.setActive = function(...)
+    if select("#", ...) < 1 then
+      return failed("IllegalArgumentException", "Insufficient number of arguments, expected 1")
     end
-    advance()
-    state.active = on
+    local on = ...
+    later(function()
+      if type(on) ~= "boolean" then error("Invalid argument 0, expected Boolean", 0) end
+      state.active = on
+    end)
   end
   r.getEnergyStored = function()
     advance()
@@ -112,14 +141,28 @@ function sim.new(options)
   r.getEnergyCapacity = function() return CAPACITY end
   r.getEnergyProducedLastTick = get("produced")
   r.getNumberOfControlRods = function() return 4 end
-  r.getControlRodLevel = function(i)
-    rodIndex(i)
+  r.getControlRodLevel = function(...)
+    if select("#", ...) < 1 then
+      return failed("IllegalArgumentException", "Insufficient number of arguments, expected 1")
+    end
+    local i = ...
+    if not isDouble(i) then
+      return failed("IllegalArgumentException", "Invalid argument 0, expected Number")
+    end
+    i = math.floor(i + 0.5)
+    if i < 0 or i >= 4 then
+      return failed("IndexOutOfBoundsException",
+        string.format("Invalid argument %d, control rod index is out of bounds", i))
+    end
+    advance()
     return state.rods
   end
-  r.setAllControlRodLevels = function(n)
-    n = rodLevel(n)
-    advance()
-    state.rods = n
+  r.setAllControlRodLevels = function(...)
+    if select("#", ...) < 1 then
+      return failed("IllegalArgumentException", "Insufficient number of arguments, expected 1")
+    end
+    local n = ...
+    later(function() state.rods = level(n) end)
   end
   r.getFuelTemperature = get("heat")
   r.getCasingTemperature = function()

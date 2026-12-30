@@ -14,12 +14,21 @@
 -- rods sit where production meets use.
 --
 -- Facts about the mod (read in ExtremeReactors 1.12.2-0.4.5.68,
--- ReactorComputer, MultiblockReactor and RadiationHelper): component
+-- ReactorComputerPeripheral, MultiblockReactor and RadiationHelper, with
+-- ZeroCore 1.12.2-0.1.2.9 and OpenComputers master-MC1.12): component
 -- "br_reactor"; the buffer holds 10,000,000 RF whatever the size; while
 -- active the reactor burns fuel even when the buffer is full, and the
--- surplus is lost; rod levels outside 0-100 raise an error; nothing in
--- the mod damages the world when the reactor is hot: hot fuel only makes
--- less energy from the same fuel.
+-- surplus is lost; nothing in the mod damages the world when the
+-- reactor is hot: hot fuel only makes less energy from the same fuel.
+--
+-- Calling the port (read there, and tested in game with Lua 5.3):
+-- - Numbers must be floats: 0.0, not 0. OpenComputers passes a Lua
+--   integer as a Java Long, and ZeroCore accepts only a Double.
+-- - A failing call does not raise an error: it returns nil and a message
+--   (ZeroCore wraps every error in a RuntimeException).
+-- - Calls that set something run on the next server tick and return
+--   nothing; their errors, e.g. a level outside 0-100, only go to the
+--   server log.
 --
 -- Nothing here prints or asks anything. reactord runs a controller and
 -- keeps it in reactor.running for the reactor command.
@@ -170,35 +179,45 @@ function Controller:control(s, dt)
   return reactor.clamp(self.base + self.kp * off)
 end
 
+-- A call to the port that must give a value: raises the port's message
+-- when it gives nil and a message instead.
+local function get(r, name, ...)
+  local value, why = r[name](...)
+  if value == nil then
+    error(name .. ": " .. tostring(why or "no answer"), 0)
+  end
+  return value
+end
+
 local function measure(r)
   local s = {}
-  if not r.getConnected() then
+  if not get(r, "getConnected") then
     return nil, "the computer port is not connected to a reactor"
   end
-  if not r.getMultiblockAssembled() then
+  if not get(r, "getMultiblockAssembled") then
     return nil, "the reactor is not assembled"
   end
-  if r.isActivelyCooled() then
+  if get(r, "isActivelyCooled") then
     return nil, "actively cooled reactors (with turbines) are not supported yet"
   end
-  s.active = r.getActive()
-  s.stored = r.getEnergyStored()
-  s.capacity = r.getEnergyCapacity()
-  if not s.capacity or s.capacity <= 0 then
+  s.active = get(r, "getActive")
+  s.stored = get(r, "getEnergyStored")
+  s.capacity = get(r, "getEnergyCapacity")
+  if s.capacity <= 0 then
     return nil, "the reactor reports no energy capacity"
   end
-  s.produced = r.getEnergyProducedLastTick()
-  s.rodCount = r.getNumberOfControlRods()
+  s.produced = get(r, "getEnergyProducedLastTick")
+  s.rodCount = get(r, "getNumberOfControlRods")
   if s.rodCount < 1 then
     return nil, "the reactor has no control rods"
   end
-  s.rods = r.getControlRodLevel(0)
-  s.fuelTemperature = r.getFuelTemperature()
-  s.casingTemperature = r.getCasingTemperature()
-  s.fuel = r.getFuelAmount()
-  s.fuelMax = r.getFuelAmountMax()
-  s.waste = r.getWasteAmount()
-  s.fuelUsed = r.getFuelConsumedLastTick()
+  s.rods = get(r, "getControlRodLevel", 0.0) -- a float, see above
+  s.fuelTemperature = get(r, "getFuelTemperature")
+  s.casingTemperature = get(r, "getCasingTemperature")
+  s.fuel = get(r, "getFuelAmount")
+  s.fuelMax = get(r, "getFuelAmountMax")
+  s.waste = get(r, "getWasteAmount")
+  s.fuelUsed = get(r, "getFuelConsumedLastTick")
   return s
 end
 
@@ -225,8 +244,17 @@ local function fail(self, why)
 end
 
 -- One step: measure, set the rods, keep the status. Never raises: an
--- error of the reactor ends up in status.error.
+-- error of the reactor, or of this code, ends up in status.error, so
+-- reactord goes on.
 function Controller:step()
+  local good, result = pcall(self.measureAndSet, self)
+  if good then
+    return result
+  end
+  return fail(self, result)
+end
+
+function Controller:measureAndSet()
   local r, why = self.find()
   if not r then
     return fail(self, why or "no reactor found")
@@ -249,7 +277,9 @@ function Controller:step()
 
   local level = self:control(s, dt)
   if level ~= s.rods then
-    local set, err = pcall(r.setAllControlRodLevels, level)
+    -- A float, see above. The rods move on the next server tick; the
+    -- next step reads where they are.
+    local set, err = pcall(r.setAllControlRodLevels, level + 0.0)
     if set then
       s.rods = level
     else
