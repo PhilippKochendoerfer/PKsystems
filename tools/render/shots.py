@@ -13,6 +13,7 @@ Each shot runs one program:
   tier     the GPU and screen: 1, 2 or 3 (default); sets the colour
            depth and the largest size
   before   Lua code run before the program, e.g. to start a simulation
+  themes   the themes chosen in /etc/pk/theme.cfg, e.g. ["light"]
   out      the picture, or a list of pictures: the last screens, one
            per picture (with "shot" in steps for the earlier ones)
 """
@@ -51,6 +52,9 @@ SHOTS = [
      "out": "packages/ui-examples/docs/buttons.png"},
     {"name": "reactor-ui", "program": "/usr/bin/reactor-ui.lua", "size": TIER3,
      "before": REACTOR_SIM, "out": "packages/reactor-ui/docs/reactor-ui.png"},
+    {"name": "reactor-ui-light", "program": "/usr/bin/reactor-ui.lua", "size": TIER3,
+     "before": REACTOR_SIM, "themes": ["light"],
+     "out": "packages/reactor-ui/docs/reactor-ui-light.png"},
     {"name": "bigtext", "program": "/usr/bin/ui-bigtext.lua", "size": TIER3, "crop": True,
      "out": "packages/ui-examples/docs/bigtext.png"},
 ]

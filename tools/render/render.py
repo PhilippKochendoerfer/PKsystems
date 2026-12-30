@@ -309,6 +309,12 @@ end
 def run_shot(shot, tier=None):
     lua = LuaRuntime(unpack_returned_tuples=True)
     files = installed_files(lua)
+    if shot.get("themes"):            # /etc/pk/theme.cfg, as D24 describes it
+        os.makedirs(CACHE, exist_ok=True)
+        choice = os.path.join(CACHE, "theme.cfg")
+        with open(choice, "w", encoding="utf-8") as f:
+            f.write("{ use = { " + ", ".join(f'"{t}"' for t in shot["themes"]) + " } }")
+        files["/etc/pk/theme.cfg"] = choice
     depth, (max_w, max_h) = TIERS[tier or shot.get("tier", 3)]
     width, height = shot.get("size", (max_w, max_h))
     width, height = min(width, max_w), min(height, max_h)
