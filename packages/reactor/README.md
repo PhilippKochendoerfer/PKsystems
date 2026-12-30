@@ -5,7 +5,7 @@ Regulates a passively cooled reactor of the mod Extreme Reactors
 50 % unless set. The reactor then makes as much as the machines take,
 keeps a reserve, and burns no fuel for a full buffer.
 
-Version 0.1.0. Needs OpenOS and a computer connected to the Reactor
+Version 0.1.1. Needs OpenOS and a computer connected to the Reactor
 Computer Port. In game: `man reactor`.
 
 ## Use
@@ -48,15 +48,33 @@ if the rods swing, lower `kp` and `ki` in the settings.
 
 ## The mod
 
-Read in the ExtremeReactors 1.12.2-0.4.5.68 jar (with ZeroCore
-1.12.2-0.1.2.9), not yet tested in game:
+Read in the ExtremeReactors 1.12.2-0.4.5.68 jar (class
+`ReactorComputerPeripheral`), ZeroCore 1.12.2-0.1.2.9 and OpenComputers
+(master-MC1.12); the first point also tested in game:
 
-- The port is the component `br_reactor`; all its calls are direct.
+- **Numbers must be floats**: `getControlRodLevel(0.0)`, not `(0)`. With
+  Lua 5.3 OpenComputers passes an integer as a Java Long
+  (`ExtendedLuaState.scala`), and ZeroCore takes only a Double
+  (`LuaHelper.getDoubleFromArgs`). Tested in game: with `0` the call
+  fails, with `0.0` it works.
+- **A failing call gives `nil` and a message**, it does not raise an
+  error: ZeroCore wraps every error in a RuntimeException, which
+  OpenComputers returns as nil and its message
+  (`NativeLuaArchitecture.scala`).
+- **Calls that set something** (`setAllControlRodLevels`, `setActive`,
+  ...) run on the next server tick and return nothing. Their errors,
+  e.g. a level outside 0-100 or an integer, only go to the server log;
+  the rods then stay where they are.
+- The port is the component `br_reactor`, also when ComputerCraft is
+  installed; all its calls are direct, up to 100 per tick
+  (`PeripheralAnnotation.java`).
+- Besides the single calls there are `getEnergyStats()`,
+  `getFuelStats()`, `getControlRodsLevels()` and
+  `setControlRodsLevels({...})`.
 - The buffer holds 10,000,000 RF, whatever the size of the reactor.
 - While active the reactor burns fuel even when the buffer is full; the
   surplus is lost.
-- Rod levels outside 0-100 raise an error; rod indices start at 0, in
-  no fixed order.
+- Rod indices start at 0, in no fixed order.
 - Heat does no harm: there is no explosion or meltdown in the mod. Hot
   fuel only makes less radiation (`RadiationHelper.radiate`: times
   `1 - 0.95 * e^(-10 * e^(-0.0012 * fuel heat))`, about 95 % at 1000 °C
@@ -77,8 +95,9 @@ c:setMode("manual", 30)
 local sim = require("pk.reactor.sim").new()   -- the calls of br_reactor
 ```
 
-The simulated reactor has made-up physics, except for the heat brake of
-the mod; `sim.new({size = 10})` is a bigger one. The library never
+The simulated reactor calls like the real port (floats, nil and a
+message, setting a tick later, errors in `r.serverLog`) and has
+made-up physics, except for the heat brake of the mod; `sim.new({size = 10})` is a bigger one. The library never
 prints or asks anything.
 
 Tests: `python tools/net/net.py reactor` (needs lupa). Tested on the
