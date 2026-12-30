@@ -7,6 +7,7 @@ SYNOPSIS
   reactor off
   reactor auto
   reactor target PERCENT
+  reactor response SECONDS
   reactor manual [LEVEL]
   reactor sim [LOAD]
 
@@ -40,6 +41,12 @@ DESCRIPTION
   target
     Sets the target of auto mode, in percent of the buffer.
 
+  response
+    Sets over how many seconds auto mode makes up a gap between the
+    buffer and the target (default 60). Smaller is faster; larger is
+    calmer. If the buffer runs over the target and swings back, make
+    it larger.
+
   manual
     The rods stay at LEVEL, 0 (out) to 100 (in); without LEVEL, where
     they are now.
@@ -59,8 +66,8 @@ FILES
     Settings, a Lua table: mode = "auto" or "manual", target = 0-100
     (auto mode, default 50), level = 0-100 (manual mode), address =
     "ADDRESS", sim = true, interval = seconds between steps (default
-    1), kp and ki = how strongly auto mode reacts (default 2 and
-    0.005; smaller if the rods swing).
+    1), response = seconds over which auto mode makes up a gap
+    (default 60).
 
 EXAMPLES
   reactor on

@@ -50,7 +50,7 @@ function start()
   local config = reactor.readConfig()
   local find, simulated = finder(config)
   local c = reactor.new({ find = find, mode = config.mode, target = config.target,
-    level = config.level, kp = config.kp, ki = config.ki })
+    level = config.level, response = config.response })
   c.sim = simulated
   c:step()
   timer = event.timer(tonumber(config.interval) or 1, function() c:step() end, math.huge)

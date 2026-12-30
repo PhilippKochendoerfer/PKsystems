@@ -40,10 +40,17 @@ local function nudge(c, d)
   end
 end
 
+-- Changes the response of auto mode by d seconds.
+local function respond(c, d)
+  return function()
+    change({ response = c.response + d })
+  end
+end
+
 local function buttons(c)
   local manual = c.mode == "manual"
   local value = manual and (c.level or c.status.rods or 0) or c.target
-  return ui.row { align = "center",
+  local modes = ui.row { align = "center",
     ui.button("Auto", function() change({ mode = "auto" }) end,
       { variant = manual and "default" or "primary" }),
     ui.button("Manual", function() change({ mode = "manual" }) end,
@@ -54,6 +61,19 @@ local function buttons(c)
     ui.text(string.format("%3d %%", value)),
     ui.button("+1", nudge(c, 1)),
     ui.button("+10", nudge(c, 10)),
+  }
+  if manual then
+    return modes
+  end
+  -- auto mode: how fast it makes up a gap
+  return ui.column { gap = 1, modes,
+    ui.row { align = "center",
+      ui.text("Response", { variant = "muted" }),
+      ui.button("-10", respond(c, -10)),
+      ui.text(string.format("%4d s", c.response)),
+      ui.button("+10", respond(c, 10)),
+      ui.text("faster - calmer", { variant = "muted" }),
+    },
   }
 end
 

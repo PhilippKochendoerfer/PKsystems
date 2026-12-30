@@ -11,7 +11,9 @@ DESCRIPTION
 
   Auto and Manual switch the mode. The buttons -10, -1, +1 and +10
   move the target of the buffer in auto mode, and the rods in manual
-  mode. Changes are kept, as with the reactor command.
+  mode. In auto mode, Response -10 and +10 change over how many
+  seconds the buffer makes up a gap to the target: fewer is faster,
+  more is calmer. Changes are kept, as with the reactor command.
 
   Any key quits. The regulation goes on: it runs in reactord, not in
   this program. Start it first with: reactor on

@@ -82,6 +82,97 @@ test("too much load: rods out, and back without delay", function()
   ok(math.abs(fill(s) - 50) < 1, "the learning part did not run away, got " .. fill(s))
 end)
 
+-- Seconds until the buffer stays within 1 % of the target, and the most
+-- it went over, in seconds steps from now.
+local function settle(c, seconds)
+  local last, over = 0, -100
+  for t = 1, seconds do
+    now = now + 1
+    local f = fill(c:step())
+    over = math.max(over, f - c.target)
+    if math.abs(f - c.target) > 1 then last = t end
+  end
+  return last, over
+end
+
+test("a new target is reached within minutes, without running over", function()
+  now = 0
+  local r = sim.new({ clock = clock, load = 600, stored = 5000000 })
+  local c = controller(r)
+  run(c, 1000)
+  c:setTarget(80)
+  local t, over = settle(c, 1500)
+  ok(t < 600, "within 10 minutes, took " .. t .. " s")
+  ok(over < 4, "at most a few percent over, went " .. over)
+end)
+
+test("a big reactor reaches its target fast", function()
+  now = 0
+  local r = sim.new({ clock = clock, load = 12000, size = 20, rods = 80 })
+  local c = controller(r)
+  local t, over = settle(c, 2000)
+  ok(t < 300, "within 5 minutes, took " .. t .. " s")
+  ok(over < 2, "went over by " .. over)
+end)
+
+test("a slow reactor settles with a calmer response", function()
+  now = 0
+  local r = sim.new({ clock = clock, load = 600, delay = 60, stored = 5000000 })
+  local c = controller(r, { response = 120 })
+  run(c, 1000)
+  c:setTarget(80)
+  local t, over = settle(c, 2000)
+  ok(t < 900, "settles, took " .. t .. " s")
+  ok(over < 2, "went over by " .. over)
+end)
+
+test("a shorter response reaches a new target sooner", function()
+  local function time(response)
+    now = 0
+    local r = sim.new({ clock = clock, load = 600, stored = 5000000 })
+    local c = controller(r, { response = response })
+    run(c, 1000)
+    c:setTarget(70)
+    return (settle(c, 2000))
+  end
+  local fast, slow = time(30), time(120)
+  ok(fast < slow, "30 s: " .. fast .. " s, 120 s: " .. slow .. " s")
+end)
+
+test("single rods give steps finer than a percent", function()
+  now = 0
+  local r = sim.new({ clock = clock, rods = 10 })
+  local c = controller(r)
+  c:setRods(r, 42.3, 10)
+  eq(c.exact, 42.3)
+  eq(r.getControlRodLevel(0), 43)
+  eq(r.getControlRodLevel(2), 43)
+  eq(r.getControlRodLevel(3), 42)
+  eq(r.getControlRodLevel(9), 42)
+  c:setRods(r, 99.97, 10)
+  eq(r.getControlRodLevel(9), 100, "rounded up to a whole percent")
+end)
+
+test("a port without single rods gets whole percents", function()
+  now = 0
+  local r = sim.new({ clock = clock, rods = 10 })
+  r.setControlRodLevel = function() error("no such method") end
+  local c = controller(r)
+  c:setRods(r, 42.3, 10)
+  eq(c.exact, 42)
+  eq(r.getControlRodLevel(0), 42)
+  eq(r.getControlRodLevel(9), 42)
+end)
+
+test("rods moved from elsewhere are noticed", function()
+  now = 0
+  local r = sim.new({ clock = clock, stored = 5000000 })
+  local c = controller(r, { mode = "manual", level = 30 })
+  run(c, 5)
+  r.setAllControlRodLevels(60)
+  eq(run(c, 1).rods, 30, "set back to the manual level")
+end)
+
 test("no load: rods in, and a full buffer is noticed", function()
   now = 0
   local r = sim.new({ clock = clock, load = 0, stored = 10000000 })

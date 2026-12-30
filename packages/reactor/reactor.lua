@@ -7,11 +7,13 @@
 --   c:setMode("manual", 30)  -- rods stay at 30 %; c:setMode("auto")
 --   c.status                 -- what the last step measured
 --
--- Auto mode keeps the energy buffer at a target, 50 % unless set: a PI
--- controller. Above the target the rods go in at once by kp per percent
--- (the quick part); while the buffer is off target, their base level
--- moves by ki per percent and second (the learning part), until the
--- rods sit where production meets use.
+-- Auto mode keeps the energy buffer at a target, 50 % unless set. It
+-- wants the reactor to make what is used, plus what the buffer lacks
+-- spread over `response` seconds (60 unless set), and sets the rods for
+-- that at once: from how many RF/t each open rod percent makes, which it
+-- learns whenever production is steady. Until then it opens the rods by
+-- PROBE percent and waits. With several rods the level has fractions:
+-- some rods go one percent deeper than the others.
 --
 -- Facts about the mod (read in ExtremeReactors 1.12.2-0.4.5.68,
 -- ReactorComputer, MultiblockReactor and RadiationHelper): component
@@ -31,10 +33,13 @@ local reactor = {}
 
 reactor.CONFIG = "/etc/pk/reactor.cfg"
 
-reactor.TARGET = 50 -- percent of the buffer
-reactor.KP = 2      -- rod percent per buffer percent off target
-reactor.KI = 0.005  -- rod percent per buffer percent and second
-reactor.AVERAGE = 60 -- seconds the efficiency is averaged over
+reactor.TARGET = 50    -- percent of the buffer
+reactor.RESPONSE = 60  -- seconds over which auto mode makes up a gap
+reactor.STEADY = 0.005 -- production is steady below this share of change a second
+reactor.LEARN = 20     -- seconds the RF/t per open rod percent is averaged over
+reactor.PROBE = 10     -- rod percent opened while that is not known
+reactor.PARTS = 10     -- at most so many steps between two rod percents
+reactor.AVERAGE = 60   -- seconds the efficiency is averaged over
 
 -- The controller of reactord, when it runs on this computer.
 reactor.running = nil
@@ -44,7 +49,8 @@ reactor.running = nil
 -- The settings: mode = "auto" | "manual", target = 0-100 (auto mode),
 -- level = 0-100 (manual mode), address = "..." (which br_reactor; nil:
 -- the only one), sim = true (a simulated reactor, for tests), interval =
--- seconds between steps, kp and ki (how strongly auto mode reacts).
+-- seconds between steps, response = seconds over which auto mode makes
+-- up a gap (smaller: faster, larger: calmer).
 function reactor.readConfig()
   local file = io.open(reactor.CONFIG)
   if not file then
@@ -74,14 +80,18 @@ end
 
 -- Changes the mode, target or manual level: in the settings, and in
 -- reactord if it runs, at once. changes: { mode = "auto" | "manual",
--- target = 0-100, level = 0-100 }; manual without a level keeps the
--- rods where they are. Returns true, or nil and why.
+-- target = 0-100, level = 0-100, response = seconds }; manual without a
+-- level keeps the rods where they are. Returns true, or nil and why.
 function reactor.change(changes)
   local config = reactor.readConfig()
   local c = reactor.running
   if changes.target then
     config.target = reactor.clamp(changes.target)
     if c then c:setTarget(config.target) end
+  end
+  if changes.response then
+    config.response = reactor.response(changes.response)
+    if c then c.response = config.response end
   end
   if changes.mode == "manual" then
     local level = changes.level or (c and c.status.rods) or config.level
@@ -107,6 +117,11 @@ function reactor.change(changes)
   return true
 end
 
+-- Seconds over which auto mode makes up a gap: at least 5.
+function reactor.response(seconds)
+  return math.max(5, math.floor(tonumber(seconds) + 0.5))
+end
+
 -- 1234567 -> "1,234,567"
 function reactor.format(n)
   local text = tostring(math.floor(n + 0.5))
@@ -129,7 +144,7 @@ Controller.__index = Controller
 -- options.find: returns the reactor proxy, or nil and a reason; called
 -- at every step, so a reactor built or connected later is found.
 -- options.clock: seconds (default computer.uptime).
--- options.mode, .target, .level, .kp, .ki: as in the settings.
+-- options.mode, .target, .level, .response: as in the settings.
 function reactor.new(options)
   local c = setmetatable({}, Controller)
   c.find = options.find
@@ -137,8 +152,8 @@ function reactor.new(options)
   c.mode = options.mode == "manual" and "manual" or "auto"
   c.target = tonumber(options.target) and reactor.clamp(options.target) or reactor.TARGET
   c.level = tonumber(options.level) and reactor.clamp(options.level) or nil
-  c.kp = tonumber(options.kp) or reactor.KP
-  c.ki = tonumber(options.ki) or reactor.KI
+  c.response = tonumber(options.response) and reactor.response(options.response)
+    or reactor.RESPONSE
   c.status = { error = "not measured yet" }
   return c
 end
@@ -150,24 +165,73 @@ function Controller:setMode(mode, level)
   elseif self.mode == "manual" then
     self.level = self.status.rods or self.level -- where they are now
   end
-  self.base = nil -- auto mode starts again from where the rods are
 end
 
 function Controller:setTarget(target)
   self.target = reactor.clamp(target)
 end
 
--- The level the rods should have now.
-function Controller:control(s, dt)
+-- The level the rods should have now, 0-100, with fractions in auto
+-- mode. level: where they are.
+function Controller:control(s, dt, level)
   if self.mode == "manual" then
-    return self.level or s.rods
+    return self.level or level
   end
-  local off = 100 * s.stored / s.capacity - self.target
-  if not self.base then
-    self.base = limit(s.rods - self.kp * off) -- no jump when starting
+  local open = 100 - level
+  local steady = self.produced and dt > 0 and s.produced > 0
+    and math.abs(s.produced - self.produced) <= reactor.STEADY * s.produced * dt
+  self.produced = s.produced
+  if steady and open >= 1 then
+    local perPercent = s.produced / open
+    self.perPercent = self.perPercent
+      and self.perPercent + (perPercent - self.perPercent) * math.min(1, dt / reactor.LEARN)
+      or perPercent
   end
-  self.base = limit(self.base + self.ki * off * dt)
-  return reactor.clamp(self.base + self.kp * off)
+  if not s.used then
+    return level -- the first step: no jump
+  end
+  local gap = self.target / 100 * s.capacity - s.stored
+  local want = s.used + gap / (self.response * 20) -- RF per tick
+  if not self.perPercent then
+    if open < 1 and want > 0 then
+      return 100 - reactor.PROBE
+    end
+    return level -- wait until production is steady
+  end
+  return limit(100 - math.max(0, want) / self.perPercent)
+end
+
+-- Sets the rods to level: of n rods, some go one percent deeper, so
+-- there are n steps (at most PARTS) from one percent to the next.
+-- Calls the port
+-- only when something changes. Keeps the level in self.exact and what
+-- rod 0 has then in self.rod0.
+function Controller:setRods(r, level, n)
+  local parts = self.coarse and 1 or math.max(1, math.min(n, reactor.PARTS))
+  local low = math.floor(level)
+  local deeper = math.floor((level - low) * parts + 0.5)
+  if deeper >= parts then
+    low, deeper = low + 1, 0
+  end
+  if low >= 100 then
+    low, deeper = 100, 0
+  end
+  local exact = low + deeper / parts
+  if exact == self.exact then
+    return
+  end
+  self.exact, self.rod0 = nil, nil -- unknown while they move
+  r.setAllControlRodLevels(low)
+  for i = 0, deeper - 1 do
+    if not pcall(r.setControlRodLevel, i, low + 1) then
+      self.coarse = true -- the port cannot set single rods: whole percents
+      low = reactor.clamp(level)
+      r.setAllControlRodLevels(low)
+      exact, deeper = low, 0
+      break
+    end
+  end
+  self.exact, self.rod0 = exact, deeper > 0 and low + 1 or low
 end
 
 local function measure(r)
@@ -220,7 +284,8 @@ end
 
 local function fail(self, why)
   self.status = { error = tostring(why) }
-  self.last, self.base, self.averages = nil, nil, nil
+  self.last, self.averages, self.produced = nil, nil, nil
+  self.exact, self.rod0, self.perPercent = nil, nil, nil
   return self.status
 end
 
@@ -247,15 +312,16 @@ function Controller:step()
   self.last = { time = now, stored = s.stored }
   self:average(s, dt)
 
-  local level = self:control(s, dt)
-  if level ~= s.rods then
-    local set, err = pcall(r.setAllControlRodLevels, level)
-    if set then
-      s.rods = level
-    else
-      s.error = tostring(err)
-    end
+  if self.exact and s.rods ~= self.rod0 then
+    self.exact, self.rod0 = nil, nil -- moved from elsewhere
   end
+  local level = self:control(s, dt, self.exact or s.rods)
+  local set, err = pcall(self.setRods, self, r, level, s.rodCount)
+  if not set then
+    s.error = tostring(err)
+  end
+  s.exact = self.exact or s.rods -- how deep the rods are on average
+  s.rods = reactor.clamp(s.exact)
   s.mode, s.target, s.level = self.mode, self.target, self.level
   self.status = s
   return s

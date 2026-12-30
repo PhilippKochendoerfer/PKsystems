@@ -91,6 +91,14 @@ elseif command == "target" then
   change({ target = percent(args[2], "a target is a number from 0 to 100, percent of the buffer") })
   command = "status"
 
+elseif command == "response" then
+  local seconds = tonumber(args[2])
+  if not seconds or seconds <= 0 then
+    fail("give seconds: reactor response SECONDS (smaller: faster, larger: calmer)")
+  end
+  change({ response = seconds })
+  command = "status"
+
 elseif command == "manual" then
   local n = args[2] and level(args[2])
   if not n and not (reactor.running and reactor.running.status.rods) then
@@ -127,7 +135,7 @@ if not c then
 end
 local s = c.status
 local mode = c.mode == "manual" and ("manual, rods at " .. tostring(c.level) .. " %")
-  or ("auto, keeps the buffer at " .. c.target .. " %")
+  or ("auto, keeps the buffer at " .. c.target .. " %, response " .. c.response .. " s")
 print("Mode:     " .. mode .. (c.sim and " (simulated reactor)" or ""))
 if s.error and not s.stored then
   print("Problem:  " .. s.error)
@@ -136,7 +144,7 @@ end
 print("Reactor:  " .. (s.active and "active" or "off"))
 print(string.format("Buffer:   %s of %s RF (%d %%)", number(s.stored), number(s.capacity),
   math.floor(100 * s.stored / s.capacity + 0.5)))
-print("Rods:     " .. s.rods .. " % in (" .. s.rodCount .. " rods)")
+print(string.format("Rods:     %.1f %% in (%d rods)", s.exact, s.rodCount))
 print("Produced: " .. number(s.produced) .. " RF/t"
   .. (s.used and ("   Used: " .. (s.full and "at most " or "") .. number(s.used) .. " RF/t") or ""))
 if s.full then

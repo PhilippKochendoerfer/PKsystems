@@ -18,7 +18,7 @@ local CAPACITY = 10000000 -- RF, as the real buffer
 local HEAT = 4000         -- degrees above 20 with all rods out, before the brake
 local RF_PER_DEGREE = 0.94 -- RF per tick and degree above 20: ~2000 at full power
 local FUEL = 0.05         -- mB per tick with all rods out
-local DELAY = 10          -- seconds until heat has moved about two thirds
+local DELAY = 10          -- seconds until heat has moved about two thirds (default)
 
 -- The heat brake of the mod: 1 when cold, about 0.6 at 2000 degrees.
 local function brake(heat)
@@ -27,14 +27,21 @@ end
 
 -- options.clock: seconds (default computer.uptime); options.load: RF per
 -- tick taken by the machines (default 600); options.stored: RF at start;
--- options.size: a bigger reactor, as many times the RF and fuel (default 1).
+-- options.size: a bigger reactor, as many times the RF and fuel (default 1);
+-- options.delay: seconds the heat takes (default 10), a slower reactor;
+-- options.rods: how many control rods (default 4).
 function sim.new(options)
   options = options or {}
   local clock = options.clock or require("computer").uptime
   local size = options.size or 1
+  local delay = options.delay or DELAY
+  local count = options.rods or 4
+  local rods = {}
+  for i = 0, count - 1 do
+    rods[i] = 100
+  end
   local state = {
     active = true,
-    rods = 100,
     heat = 20,
     stored = options.stored or 0,
     load = options.load or 600,
@@ -52,9 +59,13 @@ function sim.new(options)
       local dt = math.min(1, now - state.time)
       state.time = state.time + dt
       local ticks = dt * 20
-      local power = state.active and (100 - state.rods) / 100 or 0
+      local inserted = 0
+      for i = 0, count - 1 do
+        inserted = inserted + rods[i]
+      end
+      local power = state.active and (100 - inserted / count) / 100 or 0
       local goal = 20 + HEAT * power * brake(state.heat)
-      state.heat = state.heat + (goal - state.heat) * math.min(1, dt / DELAY)
+      state.heat = state.heat + (goal - state.heat) * math.min(1, dt / delay)
       state.produced = state.active and size * RF_PER_DEGREE * (state.heat - 20) or 0
       state.stored = state.stored + state.produced * ticks
       state.stored = math.min(CAPACITY, state.stored) -- the surplus is lost
@@ -77,9 +88,10 @@ function sim.new(options)
       error("Invalid argument 0, expected Number")
     end
     i = math.floor(i + 0.5)
-    if i < 0 or i >= 4 then
+    if i < 0 or i >= count then
       error(string.format("Invalid argument %d, control rod index is out of bounds", i))
     end
+    return i
   end
 
   local function rodLevel(n)
@@ -111,15 +123,22 @@ function sim.new(options)
   end
   r.getEnergyCapacity = function() return CAPACITY end
   r.getEnergyProducedLastTick = get("produced")
-  r.getNumberOfControlRods = function() return 4 end
+  r.getNumberOfControlRods = function() return count end
   r.getControlRodLevel = function(i)
-    rodIndex(i)
-    return state.rods
+    return rods[rodIndex(i)]
   end
   r.setAllControlRodLevels = function(n)
     n = rodLevel(n)
     advance()
-    state.rods = n
+    for i = 0, count - 1 do
+      rods[i] = n
+    end
+  end
+  r.setControlRodLevel = function(i, n)
+    i = rodIndex(i)
+    n = rodLevel(n)
+    advance()
+    rods[i] = n
   end
   r.getFuelTemperature = get("heat")
   r.getCasingTemperature = function()
