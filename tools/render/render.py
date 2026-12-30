@@ -234,6 +234,7 @@ end
 
 local modules = {
   component = {gpu = gpu, isAvailable = function(n) return n == "gpu" end},
+  computer = {uptime = function() return 0 end}, -- time stands still
   event = event,
   term = {clear = function() end, isAvailable = function() return true end},
   unicode = unicode,

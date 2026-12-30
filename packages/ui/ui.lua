@@ -14,6 +14,7 @@
 --   elements/*.lua  elements that show something   (pk.ui.elements.<name>)
 
 local component = require("component")
+local computer = require("computer")
 local event = require("event")
 local term = require("term")
 local E = require("pk.ui.element")
@@ -81,6 +82,8 @@ end
 -- redraws what changed; any key quits.
 --   options.theme  the app's own theme (layer 2 in D22); only the
 --                  values it names change
+--   options.every  seconds: also call view() this often and redraw what
+--                  changed, for values that change on their own
 --   options.debug  true: show how much each click redraws (development)
 -- Options belong to this run only: the library itself stays loaded and is
 -- shared by all programs until reboot.
@@ -90,25 +93,42 @@ function ui.run(view, options)
   local gpu = component.gpu
   local w, h = gpu.getResolution()
   local oldFG, oldBG = gpu.getForeground(), gpu.getBackground()
+  local every = tonumber(options.every)
+  if every and every <= 0 then every = nil end
 
   local ok, err = pcall(function()
     local theme = Theme.load(options.theme)     -- read once, at start
     local root = build(view, w, h, theme)
     drawAll(gpu, root, w, h)
+    local function redraw()
+      local new = build(view, w, h, theme)
+      local redrawn, total = drawChanges(gpu, root, new)
+      root = new
+      if options.debug then showDebug(gpu, w, h, redrawn, total) end
+    end
+    local due = every and computer.uptime() + every
     while true do
-      local name, _, x, y = event.pull()
+      -- With every, wait at most until the next redraw is due, so clicks
+      -- do not hold it back.
+      local name, _, x, y
+      if due then
+        name, _, x, y = event.pull(math.max(0, due - computer.uptime()))
+      else
+        name, _, x, y = event.pull()
+      end
       if name == "touch" then
         -- precise mode (tier 3) can deliver fractions: round down
         local hit = root:find(math.floor(x), math.floor(y))
         if hit and hit.onClick then
           hit.onClick()
-          local new = build(view, w, h, theme)
-          local redrawn, total = drawChanges(gpu, root, new)
-          root = new
-          if options.debug then showDebug(gpu, w, h, redrawn, total) end
+          redraw()
         end
       elseif name == "key_down" then
         break
+      end
+      if due and computer.uptime() >= due then
+        redraw()
+        due = computer.uptime() + every
       end
     end
   end)

@@ -66,13 +66,58 @@ function reactor.writeConfig(config)
   return true
 end
 
----------------------------------------------------------------- control
-
 -- A whole number from 0 to 100.
 function reactor.clamp(level)
   level = math.floor(level + 0.5)
   return math.max(0, math.min(100, level))
 end
+
+-- Changes the mode, target or manual level: in the settings, and in
+-- reactord if it runs, at once. changes: { mode = "auto" | "manual",
+-- target = 0-100, level = 0-100 }; manual without a level keeps the
+-- rods where they are. Returns true, or nil and why.
+function reactor.change(changes)
+  local config = reactor.readConfig()
+  local c = reactor.running
+  if changes.target then
+    config.target = reactor.clamp(changes.target)
+    if c then c:setTarget(config.target) end
+  end
+  if changes.mode == "manual" then
+    local level = changes.level or (c and c.status.rods) or config.level
+    if not level then
+      return nil, "no rod level given and none known"
+    end
+    config.mode, config.level = "manual", reactor.clamp(level)
+    if c then c:setMode("manual", config.level) end
+  elseif changes.mode == "auto" then
+    config.mode = "auto"
+    if c then c:setMode("auto") end
+  elseif changes.level then
+    config.level = reactor.clamp(changes.level)
+    if c then c.level = config.level end -- used once in manual mode
+  end
+  local ok, why = reactor.writeConfig(config)
+  if not ok then
+    return nil, "cannot save " .. reactor.CONFIG .. ": " .. tostring(why)
+  end
+  if c and (changes.mode or changes.level) then
+    c:step() -- move the rods at once
+  end
+  return true
+end
+
+-- 1234567 -> "1,234,567"
+function reactor.format(n)
+  local text = tostring(math.floor(n + 0.5))
+  local sign, digits = text:match("^(-?)(%d+)$")
+  if not digits then
+    return text
+  end
+  return sign .. digits:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+end
+
+---------------------------------------------------------------- control
 
 local function limit(x)
   return math.max(0, math.min(100, x))

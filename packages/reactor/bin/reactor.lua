@@ -33,14 +33,13 @@ local function save(config)
   end
 end
 
--- 1234567 -> "1,234,567"
-local function number(n)
-  local text = tostring(math.floor(n + 0.5))
-  local sign, digits = text:match("^(-?)(%d+)$")
-  if not digits then
-    return text
+local number = reactor.format
+
+local function change(changes)
+  local ok, why = reactor.change(changes)
+  if not ok then
+    fail(why)
   end
-  return sign .. digits:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
 end
 
 local function percent(text, what)
@@ -82,45 +81,22 @@ elseif command == "off" then
   command = "status"
 
 elseif command == "auto" then
-  local config = reactor.readConfig()
-  config.mode = "auto"
-  save(config)
-  if reactor.running then
-    reactor.running:setMode("auto")
-    reactor.running:step()
-  end
+  change({ mode = "auto" })
   command = "status"
 
 elseif command == "target" then
   if not args[2] then
     fail("give a target: reactor target 0-100 (percent of the buffer)")
   end
-  local n = percent(args[2], "a target is a number from 0 to 100, percent of the buffer")
-  local config = reactor.readConfig()
-  config.target = n
-  save(config)
-  if reactor.running then
-    reactor.running:setTarget(n)
-  end
+  change({ target = percent(args[2], "a target is a number from 0 to 100, percent of the buffer") })
   command = "status"
 
 elseif command == "manual" then
-  local c = reactor.running
-  local n
-  if args[2] then
-    n = level(args[2])
-  elseif c and c.status.rods then
-    n = c.status.rods
-  else
+  local n = args[2] and level(args[2])
+  if not n and not (reactor.running and reactor.running.status.rods) then
     fail("give a rod level: reactor manual 0-100")
   end
-  local config = reactor.readConfig()
-  config.mode, config.level = "manual", n
-  save(config)
-  if c then
-    c:setMode("manual", n)
-    c:step()
-  end
+  change({ mode = "manual", level = n })
   command = "status"
 
 elseif command == "sim" then
