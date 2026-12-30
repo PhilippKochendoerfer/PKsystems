@@ -232,3 +232,32 @@ but 0 is white (read in OpenComputers master-MC1.12, PackedColor.scala,
 seen in the renderer). Colours for tier 3 cannot be made to work on
 lower tiers by rounding. A higher layer always wins, as everywhere in
 D22, so a user's or an app's colour is never replaced unseen.
+
+## D29 One size scale; layouts by screen width
+2026-12-30. Adds to D22.
+- Sizes have one scale of short names, as in Mantine: `xs`, `sm`, `md`,
+  `lg`, `xl`, `xxl`. Button sizes are `sm` (one row), `md`, `lg`; text
+  sizes `md` (the normal font), `lg`, `xl`, `xxl`; radius `sm`, `md`,
+  `lg` and `full`. The old names (`compact`, `normal`, `large`, `huge`,
+  `giant`, `small`, `medium`) are gone, without a transition.
+- The theme names breakpoints in characters of width:
+  `breakpoints = { md = 80, lg = 160 }`; below the lowest is `base`.
+  The ui takes the width of the resolution when the app starts and keeps
+  that breakpoint until the app ends, also when `fit` changes the
+  resolution, so nothing jumps while it runs.
+- Any option, on an element or in a theme, may give a value per
+  breakpoint: `size = { base = "sm", md = "md" }`. The largest named
+  breakpoint that the width reaches counts; `base` is the value below
+  all of them. A table with a list part (`padding = {1, 2}`) is still
+  one value.
+- `visibleFrom = "md"` and `hiddenFrom = "md"` show an element only from
+  that breakpoint up, or only below it; a hidden element takes no space.
+- Apps can ask for their own values: `ui.from("md")` is true from that
+  breakpoint up.
+- If a view still does not fit, the ui says what it needs instead of
+  showing it cut off.
+Why: one view per app, decided at each element, so what is added later
+is written once. Breakpoints in the theme move with it: a theme with
+bigger buttons can move them too. Tier 1 has 50 x 16 characters,
+tier 2 80 x 25, tier 3 160 x 50 (read in OpenComputers master-MC1.12,
+Settings.scala), so the default breakpoints fall on the tiers.

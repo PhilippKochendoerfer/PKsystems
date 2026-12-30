@@ -1,5 +1,5 @@
--- pk.ui.font16: hand drawn glyphs of 10x16 pixels for the sizes huge
--- and giant (see font.lua). Capitals and digits use rows 1 to 14, small
+-- pk.ui.font16: hand drawn glyphs of 10x16 pixels for the sizes xl
+-- and xxl (see font.lua). Capitals and digits use rows 1 to 14, small
 -- letters rows 5 to 14, descenders rows 15 and 16. Characters missing
 -- here are drawn from the 5x8 font, every pixel doubled.
 -- Rows from the top, "X" = pixel; rows left out at the end are empty.

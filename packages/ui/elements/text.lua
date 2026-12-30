@@ -2,12 +2,12 @@
 --   ui.text(s, options)
 --   options.variant  from the theme: "default", "muted" (less important),
 --                    "title" (big)
---   options.size     "normal" (the font of the screen, 1 row) or big text
+--   options.size     "md" (the font of the screen, 1 row) or big text
 --                    drawn from pixels (see font.lua):
---                      "large"  2 rows, 3 cells per character
---                      "huge"   4 rows, 6 cells per character
---                      "giant"  8 rows, 12 cells per character
---                    Default from the theme ("normal").
+--                      "lg"   2 rows, 3 cells per character
+--                      "xl"   4 rows, 6 cells per character
+--                      "xxl"  8 rows, 12 cells per character
+--                    Default from the theme ("md").
 --   options.fg       text colour, a number or a colour name of the theme;
 --                    default: inherited from the parent
 --   options.bg       background colour; default: inherited. If set, the
@@ -18,18 +18,18 @@
 local unicode = require("unicode")
 local E = require("pk.ui.element")
 
-local SIZES = {normal = true, large = true, huge = true, giant = true}
+local SIZES = {md = true, lg = true, xl = true, xxl = true}
 
 local text = E.extend(E.element)
 text.kind = "text"
 
 function text:measure(theme)
   self:resolve(theme)
-  self.size = self:get("size") or "normal"
+  self.size = self:get("size") or "md"
   if not SIZES[self.size] then
     error("unknown text size: " .. tostring(self.size), 0)
   end
-  if self.size == "normal" then
+  if self.size == "md" then
     self.rows = {self.text}
   else
     -- loaded only when big text is used, so small apps do not pay for it

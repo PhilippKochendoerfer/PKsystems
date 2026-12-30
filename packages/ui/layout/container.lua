@@ -17,7 +17,7 @@
 --            takes one cell per side; default from the theme (none).
 --            Lines suit containers without bg; half blocks lie flush
 --            against a filled area.
---   radius   round corners: "small", "medium", "large", "full" or a
+--   radius   round corners: "sm", "md", "lg", "full" or a
 --            number (see shape.lua). With a half block border its corners
 --            get round; without a border, a filled container (bg) gets
 --            round corners. Line borders ignore it ("round" is round).

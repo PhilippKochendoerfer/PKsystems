@@ -1,5 +1,5 @@
--- ui-bigtext: an example for pk.ui. The text sizes normal, large
--- (variant title), huge and giant, and every character of the font.
+-- ui-bigtext: an example for pk.ui. The text sizes md, lg
+-- (variant title), xl and xxl, and every character of the font.
 -- All colours come from the theme.
 --   ui-bigtext          dark (the default theme)
 --   ui-bigtext light    light colours
@@ -19,18 +19,18 @@ end
 
 local function view()
   return ui.screen { padding = {1, 2}, gap = 1,
-    sample("normal", ui.text("Settings: Typography, jumpy quiz. 12:45 ÄÖÜ äöü ß")),
-    sample("large  (variant title)",
+    sample("md", ui.text("Settings: Typography, jumpy quiz. 12:45 ÄÖÜ äöü ß")),
+    sample("lg  (variant title)",
            ui.text("Settings: Typography, jumpy quiz. 12:45 ÄÖÜ äöü ß", {variant = "title"})),
-    sample("huge", ui.text("Cogs 12:45 ÄÖÜ", {size = "huge"})),
-    sample("giant", ui.text("Gaq 42", {size = "giant"})),
+    sample("xl", ui.text("Cogs 12:45 ÄÖÜ", {size = "xl"})),
+    sample("xxl", ui.text("Gaq 42", {size = "xxl"})),
     ui.row { gap = 4,
       ui.column { variant = "card", gap = 1,
         ui.text("Counter", {variant = "title"}),
-        ui.text("42", {size = "huge", fg = "primary"}),
+        ui.text("42", {size = "xl", fg = "primary"}),
         ui.text("A card with a title and a big number."),
       },
-      ui.text("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~°", {size = "large"}),
+      ui.text("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~°", {size = "lg"}),
     },
   }
 end

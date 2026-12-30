@@ -2,22 +2,22 @@
 --   ui.button(label, onClick, options)
 --   options.variant  how it looks, from the theme: "default", "primary",
 --                    "danger", "neutral"
---   options.size     how tall; default from the theme ("normal"):
---                      "compact"  1 row, for lists and tool bars
---                      "normal"   half a cell above and below the label,
+--   options.size     how tall; default from the theme ("md"):
+--                      "sm"  1 row, for lists and tool bars
+--                      "md"  half a cell above and below the label,
 --                                 3 rows in the layout
---                      "large"    3 full rows, easy to hit on touch screens
+--                      "lg"  3 full rows, easy to hit on touch screens
 --   options.padding  space around the label, like for containers; default
 --                    from the theme ({0, 2}). Vertical padding adds full
 --                    rows inside, on top of the size.
---   options.radius   round corners: "small", "medium", "large", "full" or
---                    a number (see shape.lua); false: square. "compact":
+--   options.radius   round corners: "sm", "md", "lg", "full" or
+--                    a number (see shape.lua); false: square. "sm":
 --                    every radius rounds the corners a little, only "full"
---                    gives a pill ◖ label ◗. "normal": the half cells get
+--                    gives a pill ◖ label ◗. "md": the half cells get
 --                    round ends, the same for every radius. Default from
---                    the theme ("small").
+--                    the theme ("sm").
 --   options.edge     true: a darker bottom edge, like a key; not on
---                    "compact" (no room). Default from the theme (false).
+--                    "sm" (no room). Default from the theme (false).
 --   options.bg       background colour (number or colour name); default
 --                    from the variant
 --   options.fg       label colour; default from the variant (not
@@ -28,7 +28,7 @@ local unicode = require("unicode")
 local E = require("pk.ui.element")
 local shape = require("pk.ui.shape")
 
-local SIZES = {compact = true, normal = true, large = true}
+local SIZES = {sm = true, md = true, lg = true}
 
 local button = E.extend(E.element)
 button.kind = "button"
@@ -42,18 +42,18 @@ end
 
 function button:measure(theme)
   self:resolve(theme)
-  self.size = self:get("size") or "normal"
+  self.size = self:get("size") or "md"
   if not SIZES[self.size] then
     error("unknown button size: " .. tostring(self.size), 0)
   end
-  self.edge = self:get("edge") and self.size ~= "compact" or false
+  self.edge = self:get("edge") and self.size ~= "sm" or false
   self.padV, self.padH = E.paddingOf(self:get("padding"))
   self.radius = shape.radiusOf(self:get("radius"))
   self.needW = unicode.len(self.label) + 2 * self.padH
-  self.needH = (self.size == "compact" and 1 or 3) + 2 * self.padV
+  self.needH = (self.size == "sm" and 1 or 3) + 2 * self.padV
 end
 
--- "normal": a row of lower half blocks on top, full rows, a row of upper
+-- "md": a row of lower half blocks on top, full rows, a row of upper
 -- half blocks below. The half blocks have the face colour in front of
 -- the colour behind.
 function button:drawNormal(gpu, edge)
@@ -75,11 +75,11 @@ function button:draw(gpu)
   local x, y, w, h = self.x, self.y, self.w, self.h
   if w <= 0 or h <= 0 then return end
   local edge = self.edge and darker(self.bgUsed)
-  if self.size == "normal" and w >= 2 and h >= 3 then
+  if self.size == "md" and w >= 2 and h >= 3 then
     self:drawNormal(gpu, edge)
-  else                                 -- compact, large, or cut too small
+  else                                 -- sm, lg, or cut too small
     shape.fill(gpu, x, y, w, h, self.radius, self.bgUsed, self.behind)
-    if edge and h >= 2 and w > 2 then  -- large: lower half of the last row
+    if edge and h >= 2 and w > 2 then  -- lg: lower half of the last row
       gpu.setForeground(edge)
       gpu.setBackground(self.bgUsed)
       gpu.set(x + 1, y + h - 1, string.rep("▄", w - 2))

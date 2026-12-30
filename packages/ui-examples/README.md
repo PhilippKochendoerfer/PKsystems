@@ -11,8 +11,8 @@ yet in game.
 | --- | --- |
 | `ui-website` | a typical small website or app: header with navigation, hero, feature cards, big numbers, a product list with a cart, an about page and a footer |
 | `ui-defaults` | buttons in every variant, cards and muted text, all with the defaults |
-| `ui-buttons` | the button sizes `compact`, `normal`, `large`, with and without `edge`, each next to a card |
-| `ui-bigtext` | the text sizes `normal`, `large`, `huge`, `giant` and the characters of the font |
+| `ui-buttons` | the button sizes `sm`, `md`, `lg`, with and without `edge`, each next to a card |
+| `ui-bigtext` | the text sizes `md`, `lg`, `xl`, `xxl` and the characters of the font |
 
 ## Pictures
 

@@ -20,7 +20,7 @@ local count = 0
 local function view()
   return ui.column { variant = "card", gap = 1,
     ui.text("Counter", {variant = "title"}),
-    ui.text(tostring(count), {size = "huge"}),
+    ui.text(tostring(count), {size = "xl"}),
     ui.row {
       ui.button("-1", function() count = count - 1 end),
       ui.button("+1", function() count = count + 1 end, {variant = "primary"}),
@@ -79,7 +79,7 @@ as named fields.
 | `align` | across the direction: `"start"` (default), `"center"`, `"end"`, `"stretch"` |
 | `border` | lines `"single"`, `"double"`, `"thick"`, `"round"`, or half blocks `"full"`, `"half"`. Lines suit containers without `bg`; half blocks lie flush against a filled area. |
 | `title` | text in the top border |
-| `radius` | round corners: `"small"`, `"medium"`, `"large"`, `"full"` or a number |
+| `radius` | round corners: `"sm"`, `"md"`, `"lg"`, `"full"` or a number |
 
 When there is not enough space, children are placed in order and the
 last ones are cut off (#29).
@@ -88,7 +88,7 @@ last ones are cut off (#29).
 
 | Option | Meaning |
 | --- | --- |
-| `size` | `"normal"` (1 row), `"large"` (2 rows, 3 cells per character), `"huge"` (4 rows, 6 cells), `"giant"` (8 rows, 12 cells) |
+| `size` | `"md"` (1 row, the font of the screen), `"lg"` (2 rows, 3 cells per character), `"xl"` (4 rows, 6 cells), `"xxl"` (8 rows, 12 cells) |
 
 Big text is drawn from pixel fonts with braille characters or half
 blocks; it has ASCII, `ÄÖÜäöüß` and `°`. Other characters show as `?`.
@@ -97,9 +97,9 @@ blocks; it has ASCII, `ÄÖÜäöüß` and `°`. Other characters show as `?`.
 
 | Option | Meaning |
 | --- | --- |
-| `size` | `"compact"` (1 row), `"normal"` (half a cell above and below the label), `"large"` (3 full rows) |
+| `size` | `"sm"` (1 row), `"md"` (half a cell above and below the label), `"lg"` (3 full rows) |
 | `padding` | space around the label (theme `{0, 2}`) |
-| `radius` | round corners; on `compact`, `"full"` gives a pill `◖ label ◗`; `false` is square |
+| `radius` | round corners; on `sm`, `"full"` gives a pill `◖ label ◗`; `false` is square |
 | `edge` | `true`: a darker bottom edge, like a key |
 
 The whole rectangle reacts to clicks.
@@ -114,7 +114,7 @@ how it looks. The default theme is neutral, flat and dark.
 | `default`, `primary`, `danger`, `neutral` | button | grey, accent colour, red, a second grey |
 | `card` | column, row | a filled area with padding and round corners |
 | `muted` | text | less important text |
-| `title` | text | big text (`size = "large"`) |
+| `title` | text | big text (`size = "lg"`) |
 
 Colour names of the default theme: `page`, `surface`, `raised`, `text`,
 `muted`, `primary`, `danger`, `neutral`, `onColor`, `track` (the empty
