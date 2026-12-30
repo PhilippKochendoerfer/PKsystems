@@ -49,7 +49,8 @@ function start()
   end
   local config = reactor.readConfig()
   local find, simulated = finder(config)
-  local c = reactor.new({ find = find, mode = config.mode, level = config.level })
+  local c = reactor.new({ find = find, mode = config.mode, target = config.target,
+    level = config.level, kp = config.kp, ki = config.ki })
   c.sim = simulated
   c:step()
   timer = event.timer(tonumber(config.interval) or 1, function() c:step() end, math.huge)
@@ -70,7 +71,9 @@ function status()
     print("reactord is not running")
   elseif c.status.error then
     print("reactord runs (" .. c.mode .. "): " .. c.status.error)
+  elseif c.mode == "auto" then
+    print("reactord runs (auto, target " .. c.target .. " %), rods " .. c.status.rods .. " %")
   else
-    print("reactord runs (" .. c.mode .. "), rods " .. c.status.rods .. " %")
+    print("reactord runs (manual), rods " .. c.status.rods .. " %")
   end
 end

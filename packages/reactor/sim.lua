@@ -8,20 +8,30 @@
 -- Only the calls pk.reactor uses, with the same results and errors as
 -- the real port (read in ExtremeReactors 1.12.2-0.4.5.68). The physics
 -- is made up and much simpler: heat follows the rods with a delay, the
--- output follows the heat.
+-- output follows the heat. Only the heat brake is the mod's own formula
+-- (RadiationHelper.radiate): hot fuel makes less heat from the same
+-- fuel, so a cooler reactor gets more RF out of each mB.
 
 local sim = {}
 
 local CAPACITY = 10000000 -- RF, as the real buffer
-local MAX_OUTPUT = 2000   -- RF per tick with all rods out
-local MAX_HEAT = 1500     -- degrees above 20 with all rods out
+local HEAT = 4000         -- degrees above 20 with all rods out, before the brake
+local RF_PER_DEGREE = 0.94 -- RF per tick and degree above 20: ~2000 at full power
+local FUEL = 0.05         -- mB per tick with all rods out
 local DELAY = 10          -- seconds until heat has moved about two thirds
 
+-- The heat brake of the mod: 1 when cold, about 0.6 at 2000 degrees.
+local function brake(heat)
+  return 1 - 0.95 * math.exp(-10 * math.exp(-0.0012 * heat))
+end
+
 -- options.clock: seconds (default computer.uptime); options.load: RF per
--- tick taken by the machines (default 600); options.stored: RF at start.
+-- tick taken by the machines (default 600); options.stored: RF at start;
+-- options.size: a bigger reactor, as many times the RF and fuel (default 1).
 function sim.new(options)
   options = options or {}
   local clock = options.clock or require("computer").uptime
+  local size = options.size or 1
   local state = {
     active = true,
     rods = 100,
@@ -43,13 +53,13 @@ function sim.new(options)
       state.time = state.time + dt
       local ticks = dt * 20
       local power = state.active and (100 - state.rods) / 100 or 0
-      local goal = 20 + MAX_HEAT * power
+      local goal = 20 + HEAT * power * brake(state.heat)
       state.heat = state.heat + (goal - state.heat) * math.min(1, dt / DELAY)
-      state.produced = state.active and MAX_OUTPUT * (state.heat - 20) / MAX_HEAT or 0
+      state.produced = state.active and size * RF_PER_DEGREE * (state.heat - 20) or 0
       state.stored = state.stored + state.produced * ticks
       state.stored = math.min(CAPACITY, state.stored) -- the surplus is lost
       state.stored = math.max(0, state.stored - state.load * ticks)
-      state.fuelUsed = 0.05 * power
+      state.fuelUsed = size * FUEL * power
       local burned = math.min(state.fuel, state.fuelUsed * ticks)
       state.fuel, state.waste = state.fuel - burned, state.waste + burned
     end

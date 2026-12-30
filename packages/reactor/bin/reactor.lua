@@ -43,12 +43,16 @@ local function number(n)
   return sign .. digits:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
 end
 
-local function level(text)
+local function percent(text, what)
   local n = tonumber(text)
   if not n or n < 0 or n > 100 then
-    fail("a rod level is a number from 0 (out) to 100 (in)")
+    fail(what)
   end
   return reactor.clamp(n)
+end
+
+local function level(text)
+  return percent(text, "a rod level is a number from 0 (out) to 100 (in)")
 end
 
 if command == "on" then
@@ -84,6 +88,19 @@ elseif command == "auto" then
   if reactor.running then
     reactor.running:setMode("auto")
     reactor.running:step()
+  end
+  command = "status"
+
+elseif command == "target" then
+  if not args[2] then
+    fail("give a target: reactor target 0-100 (percent of the buffer)")
+  end
+  local n = percent(args[2], "a target is a number from 0 to 100, percent of the buffer")
+  local config = reactor.readConfig()
+  config.target = n
+  save(config)
+  if reactor.running then
+    reactor.running:setTarget(n)
   end
   command = "status"
 
@@ -134,7 +151,7 @@ if not c then
 end
 local s = c.status
 local mode = c.mode == "manual" and ("manual, rods at " .. tostring(c.level) .. " %")
-  or "auto, rods follow the buffer"
+  or ("auto, keeps the buffer at " .. c.target .. " %")
 print("Mode:     " .. mode .. (c.sim and " (simulated reactor)" or ""))
 if s.error and not s.stored then
   print("Problem:  " .. s.error)
@@ -145,7 +162,13 @@ print(string.format("Buffer:   %s of %s RF (%d %%)", number(s.stored), number(s.
   math.floor(100 * s.stored / s.capacity + 0.5)))
 print("Rods:     " .. s.rods .. " % in (" .. s.rodCount .. " rods)")
 print("Produced: " .. number(s.produced) .. " RF/t"
-  .. (s.used and ("   Used: " .. number(s.used) .. " RF/t") or ""))
+  .. (s.used and ("   Used: " .. (s.full and "at most " or "") .. number(s.used) .. " RF/t") or ""))
+if s.full then
+  print("          the buffer is full: what is not used is lost")
+end
+if s.efficiency then
+  print("Yield:    " .. number(s.efficiency) .. " RF per mB of fuel (last minute)")
+end
 print(string.format("Heat:     fuel %s °C, casing %s °C", number(s.fuelTemperature),
   number(s.casingTemperature)))
 print(string.format("Fuel:     %s of %s mB, waste %s mB, %.3f mB/t", number(s.fuel),

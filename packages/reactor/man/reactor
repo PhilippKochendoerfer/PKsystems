@@ -6,15 +6,16 @@ SYNOPSIS
   reactor on [--address=ADDRESS] [--sim]
   reactor off
   reactor auto
+  reactor target PERCENT
   reactor manual [LEVEL]
   reactor sim [LOAD]
 
 DESCRIPTION
   The service reactord sets the control rods of a passively cooled
-  reactor once a second. In auto mode they go in as far as the energy
-  buffer of the reactor is full: an empty buffer means rods out (full
-  power), a full one rods in. The reactor then makes about as much as
-  the machines take, and no fuel is burned for a full buffer.
+  reactor once a second. In auto mode it keeps the energy buffer of
+  the reactor at a target, 50 % unless set: the reactor makes as much
+  as the machines take, keeps a reserve, and burns no fuel for a full
+  buffer.
 
   The computer must touch the Reactor Computer Port, or be connected
   to it by cable. Reactors with turbines (actively cooled) are not
@@ -22,7 +23,8 @@ DESCRIPTION
 
   status
     Shows the service, the mode, the buffer, the rods, what is produced
-    and used, the heat and the fuel. The default command.
+    and used, the yield (RF per mB of fuel, over the last minute), the
+    heat and the fuel. The default command.
 
   on
     Starts reactord, now and at every boot. With several reactors,
@@ -33,7 +35,10 @@ DESCRIPTION
     Stops reactord, now and at boot. The rods stay where they are.
 
   auto
-    The rods follow the buffer.
+    The rods keep the buffer at the target.
+
+  target
+    Sets the target of auto mode, in percent of the buffer.
 
   manual
     The rods stay at LEVEL, 0 (out) to 100 (in); without LEVEL, where
@@ -45,16 +50,22 @@ DESCRIPTION
 
 HEAT
   Heat does no harm in this mod: a hot reactor makes less energy from
-  the same fuel, nothing breaks. So there is no temperature limit.
+  the same fuel, nothing breaks. So there is no temperature limit. A
+  reactor that makes only what is needed runs cooler and gets more RF
+  out of each mB of fuel: see the yield.
 
 FILES
   /etc/pk/reactor.cfg
-    Settings, a Lua table: mode = "auto" or "manual", level = 0-100
-    (manual mode), address = "ADDRESS", sim = true, interval = seconds
-    between steps (default 1).
+    Settings, a Lua table: mode = "auto" or "manual", target = 0-100
+    (auto mode, default 50), level = 0-100 (manual mode), address =
+    "ADDRESS", sim = true, interval = seconds between steps (default
+    1), kp and ki = how strongly auto mode reacts (default 2 and
+    0.005; smaller if the rods swing).
 
 EXAMPLES
   reactor on
     Starts regulating.
+  reactor target 80
+    Keeps the buffer at 80 %.
   reactor manual 100
     All rods in, until reactor auto.
